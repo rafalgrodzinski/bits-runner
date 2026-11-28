@@ -35,6 +35,7 @@ Adapter::Svga2::REG_MAX_WIDTH u16 <- 0x04
 Adapter::Svga2::REG_MAX_HEIGHT u16 <- 0x05
 Adapter::Svga2::REG_BPP u16 <- 0x07
 Adapter::Svga2::REG_PITCH u16 <- 0x0c
+Adapter::Svga2::REG_PITCHLOCK u16 <- 0x20
 
 Adapter::Svga2::REG_FB_START u16 <- 0x0d
 Adapter::Svga2::REG_FB_OFFSET u16 <- 0x0e
@@ -158,6 +159,8 @@ Adapter::Svga2::CMD_UPDATE u32 <- 1
         // Setup surface
         p_surface ptr<blob<Surface>> <- Surface({it.ptr}, p_mode)
 
+        it.writeReg(Adapter::Svga2::REG_ENABLE, 0)
+        it.writeReg(Adapter::Svga2::REG_PITCHLOCK, p_mode.val.pitch)
         it.writeReg(Adapter::Svga2::REG_WIDTH, p_mode.val.width)
         it.writeReg(Adapter::Svga2::REG_HEIGHT, p_mode.val.height)
         it.writeReg(Adapter::Svga2::REG_BPP, p_mode.val.bpp)
