@@ -131,20 +131,21 @@ Adapter::Svga2::CMD_UPDATE u32 <- 1
                 it.writeReg(Adapter::Svga2::REG_BPP, bpp)
 
                 readBpp u32 <- it.readReg(Adapter::Svga2::REG_BPP)
+                pitch u32 <- width * readBpp / 8
 
                 if width <= maxWidth and height <= maxHeight and bpp = readBpp
-                    it.modes.push(Mode(index, width, height, bpp, 0, 0))
+                    it.modes.push(Mode(index, width, height, bpp, pitch, 0))
                     index <- index + 1
 
                     // Debug
-                    @BSys::debugPrintSerial("[VIDEO] scanned: ")
+                    @BSys::debugPrintSerial("[VIDEO] available: ")
                     @BSys::debugPrintSerial(@B::StringForU32(width).string)
                     @BSys::debugPrintSerial("x")
                     @BSys::debugPrintSerial(@B::StringForU32(height).string)
                     @BSys::debugPrintSerial("@")
                     @BSys::debugPrintSerial(@B::StringForU32(bpp).string)
-                    //@BSys::debugPrintSerial(", pitch: ")
-                    //@BSys::debugPrintSerial(@B::StringForU32(pitch).string)
+                    @BSys::debugPrintSerial(", pitch: ")
+                    @BSys::debugPrintSerial(@B::StringForU32(pitch).string)
                     @BSys::debugPrintSerial("\n")
                 ;
             ;
@@ -161,11 +162,6 @@ Adapter::Svga2::CMD_UPDATE u32 <- 1
         it.writeReg(Adapter::Svga2::REG_HEIGHT, p_mode.val.height)
         it.writeReg(Adapter::Svga2::REG_BPP, p_mode.val.bpp)
         it.writeReg(Adapter::Svga2::REG_ENABLE, 1)
-
-        pitch u32 <- it.readReg(Adapter::Svga2::REG_PITCH)
-        p_mode.val.pitch <- pitch
-
-        p_mode.val.pitch <- it.readReg(Adapter::Svga2::REG_PITCH)
 
                     @BSys::debugPrintSerial("[VIDEO] scanned: ")
                     @BSys::debugPrintSerial(@B::StringForU32(it.readReg(Adapter::Svga2::REG_WIDTH)).string)
