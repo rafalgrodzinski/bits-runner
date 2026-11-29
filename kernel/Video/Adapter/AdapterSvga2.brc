@@ -1,29 +1,28 @@
 @module Video
 
 @import B
-//@import Bus
 @import BSys
 @import Memory
 @import Pci
 
-// PCI
+// MARK: PCI
 Adapter::Svga2::VENDOR_ID u16 <- 0x15ad
 Adapter::Svga2::DEVICE_ID u16 <- 0x0405
 
-// Mapped memory
+// MARK: Mapped memory
 Adapter::Svga2::FRAMEBUFFER_ADR a <- 0xe000_0000
 Adapter::Svga2::COMMANDS_ADR a <- 0xe100_0000
 
-// Port offsets
+// MARK: Port offsets
 Adapter::Svga2::INDEX_PORT_OFF u16 <- 0x00
 Adapter::Svga2::VALUE_PORT_OFF u16 <- 0x01
 
-// Specification
+// MARK: Specification
 Adapter::Svga2::SPECS_VER_0 u32 <- 0x9000_0000
 Adapter::Svga2::SPECS_VER_1 u32 <- 0x9000_0001
 Adapter::Svga2::SPECS_VER_2 u32 <- 0x9000_0002
 
-// Registers
+// MARK: Registers
 Adapter::Svga2::REG_ID u16 <- 0x00
 Adapter::Svga2::REG_CAPS u16 <- 0x11
 Adapter::Svga2::REG_ENABLE u16 <- 0x01
@@ -105,6 +104,31 @@ Adapter::Svga2::CMD_UPDATE u32 <- 1
         ret true
     ;
 
+    readReg fun: reg u16 -> u32
+        @BSys::out32(it.portBase + Adapter::Svga2::INDEX_PORT_OFF, reg)
+        ret @BSys::in32(it.portBase + Adapter::Svga2::VALUE_PORT_OFF)
+    ;
+
+    writeReg fun: reg u16, value u32
+        @BSys::out32(it.portBase + Adapter::Svga2::INDEX_PORT_OFF, reg)
+        @BSys::out32(it.portBase + Adapter::Svga2::VALUE_PORT_OFF, value)
+    ;
+
+    cmdWrite fun: command u32
+        it.p_commands.val[it.nextCommand / 4] <- command
+
+        it.nextCommand <- it.nextCommand + 4
+        // Loop back to the start of the buffer
+        if it.nextCommand >= it.p_commands.val[Adapter::Svga2::CMD_REG_IDX_MAX]
+            it.nextCommand <- it.p_commands.val[Adapter::Svga2::CMD_REG_IDX_MIN]
+        ;
+    ;
+
+    cmdCommit fun
+        it.p_commands.val[Adapter::Svga2::CMD_REG_IDX_NEXT_CMD] <- it.nextCommand
+    ;
+
+    // MARK: proto<Adapter>
     @ getModes fun -> blob<@B::Array, ptr<blob<Mode>>>
         if it.modes.count > 0: ret it.modes
         index u32
@@ -285,29 +309,5 @@ Adapter::Svga2::CMD_UPDATE u32 <- 1
             p_pixel.val[1] <- green
             p_pixel.val[0] <- blue
         ;
-    ;
-
-    readReg fun: reg u16 -> u32
-        @BSys::out32(it.portBase + Adapter::Svga2::INDEX_PORT_OFF, reg)
-        ret @BSys::in32(it.portBase + Adapter::Svga2::VALUE_PORT_OFF)
-    ;
-
-    writeReg fun: reg u16, value u32
-        @BSys::out32(it.portBase + Adapter::Svga2::INDEX_PORT_OFF, reg)
-        @BSys::out32(it.portBase + Adapter::Svga2::VALUE_PORT_OFF, value)
-    ;
-
-    cmdWrite fun: command u32
-        it.p_commands.val[it.nextCommand / 4] <- command
-
-        it.nextCommand <- it.nextCommand + 4
-        // Loop back to the start of the buffer
-        if it.nextCommand >= it.p_commands.val[Adapter::Svga2::CMD_REG_IDX_MAX]
-            it.nextCommand <- it.p_commands.val[Adapter::Svga2::CMD_REG_IDX_MIN]
-        ;
-    ;
-
-    cmdCommit fun
-        it.p_commands.val[Adapter::Svga2::CMD_REG_IDX_NEXT_CMD] <- it.nextCommand
     ;
 ;

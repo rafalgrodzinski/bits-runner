@@ -51,10 +51,10 @@ VesaModeInfo blob
     data<u8, 206> // reserved
 ;
 
-AdapterVesa::FRAMEBUFFER_ADR a <- 0xe000_0000
+Adapter::Vesa::FRAMEBUFFER_ADR a <- 0xe000_0000
 
-AdapterVesa::BUFFER_MODE_DEVICE u32 <- 0x00
-AdapterVesa::BUFFER_MODE_RAM u32 <- 0x01
+Adapter::Vesa::BUFFER_MODE_DEVICE u32 <- 0x00
+Adapter::Vesa::BUFFER_MODE_RAM u32 <- 0x01
 
 compModes fun: modeA boxed<ptr<blob<Mode>>>, modeB boxed<ptr<blob<Mode>>> -> enum<@B::Array::ComparisonResult>
     widthA u32 <- modeA.ptr<blob<Mode>>.val.width
@@ -77,16 +77,16 @@ compModes fun: modeA boxed<ptr<blob<Mode>>>, modeB boxed<ptr<blob<Mode>>> -> enu
     ret {}.enum<@B::Array::ComparisonResult>::Equal
 ;
 
-@ AdapterVesa blob: Adapter
+@ Adapter::Vesa blob: Adapter
     memoryBlocksCount u32
     modeIds blob<@B::Array, u16>
     modes blob<@B::Array, ptr<blob<Mode>>>
 
-    aFrontPageBuffer a
-    aBackPageBuffer a
+    a_frontPageBuffer a
+    a_backPageBuffer a
     bufferMode u32
 
-    aVesaFunctionsTable a
+    a_vesaFunctionsTable a
     
     @ init fun -> bool
         // Get adapter info
@@ -107,11 +107,12 @@ compModes fun: modeA boxed<ptr<blob<Mode>>>, modeB boxed<ptr<blob<Mode>>> -> enu
         ;
 
         // Get pointer to vesa functions table
-        it.aVesaFunctionsTable <- @BiosService::Video::vesaGetFunctionsTable()
+        it.a_vesaFunctionsTable <- @BiosService::Video::vesaGetFunctionsTable()
 
         ret true
     ;
 
+    // MARK: proto<Adapter>
     @ getModes fun -> blob<@B::Array, ptr<blob<Mode>>>
         if it.modes.count > 0: ret it.modes
 
@@ -132,7 +133,7 @@ compModes fun: modeA boxed<ptr<blob<Mode>>>, modeB boxed<ptr<blob<Mode>>> -> enu
 
                 p_metadata ptr<blob<Mode::Metadata::Vesa>> <- @BSys::memAlloc(blob<Mode::Metadata::Vesa>.size).ptr<blob<Mode::Metadata::Vesa>>
                 p_mode.val.a_metadata <- p_metadata.vadr
-                p_metadata.val.aFramebuffer <- vesaModeInfo.framebufferPtr.a
+                p_metadata.val.a_framebuffer <- vesaModeInfo.framebufferPtr.a
 
                 p_metadata.val.redSize <- vesaModeInfo.redSize
                 p_metadata.val.redPosition <- vesaModeInfo.redPosition
@@ -155,27 +156,27 @@ compModes fun: modeA boxed<ptr<blob<Mode>>>, modeB boxed<ptr<blob<Mode>>> -> enu
     @ getSurface fun: p_mode ptr<blob<Mode>> -> ptr<blob<Surface>>
         // Setup surface
         p_surface ptr<blob<Surface>> <- @BSys::memAlloc(blob<Surface>.size).ptr<blob<Surface>>
-        p_surface.val.iAdapter <- {it.ptr}
-        p_surface.val.pMode <- p_mode
+        p_surface.val.i_adapter <- {it.ptr}
+        p_surface.val.p_mode <- p_mode
 
         // Setup adapter
         p_metadata ptr<blob<Mode::Metadata::Vesa>> <- p_mode.val.a_metadata.ptr<blob<Mode::Metadata::Vesa>>
         @BiosService::Video::vesaSetMode(p_mode.val.id)
 
         // Setup double buffering
-        it.aFrontPageBuffer <- AdapterVesa::FRAMEBUFFER_ADR
+        it.a_frontPageBuffer <- Adapter::Vesa::FRAMEBUFFER_ADR
         pageSize u32 <- p_mode.val.pitch * p_mode.val.height
 
         // On device double buffering
-        if it.aVesaFunctionsTable != 0 and it.memoryBlocksCount >= (pageSize * 2 + 0x10_000 - 1) / 0x10_000
-            it.bufferMode <- AdapterVesa::BUFFER_MODE_DEVICE
-            it.aBackPageBuffer <- it.aFrontPageBuffer + pageSize
-            @Memory::PagingManager::instance.mapMemory(it.aFrontPageBuffer, p_metadata.val.aFramebuffer, pageSize * 2)
+        if it.a_vesaFunctionsTable != 0 and it.memoryBlocksCount >= (pageSize * 2 + 0x10_000 - 1) / 0x10_000
+            it.bufferMode <- Adapter::Vesa::BUFFER_MODE_DEVICE
+            it.a_backPageBuffer <- it.a_frontPageBuffer + pageSize
+            @Memory::PagingManager::instance.mapMemory(it.a_frontPageBuffer, p_metadata.val.a_framebuffer, pageSize * 2)
         // In RAM double buffering
         else
-            it.bufferMode <- AdapterVesa::BUFFER_MODE_RAM
-            it.aBackPageBuffer <- @BSys::memAlloc(pageSize)
-            @Memory::PagingManager::instance.mapMemory(it.aFrontPageBuffer, p_metadata.val.aFramebuffer, pageSize)
+            it.bufferMode <- Adapter::Vesa::BUFFER_MODE_RAM
+            it.a_backPageBuffer <- @BSys::memAlloc(pageSize)
+            @Memory::PagingManager::instance.mapMemory(it.a_frontPageBuffer, p_metadata.val.a_framebuffer, pageSize)
         ;
 
         // Set palette for RGB332 in case of 8 bit color
@@ -208,7 +209,7 @@ compModes fun: modeA boxed<ptr<blob<Mode>>>, modeB boxed<ptr<blob<Mode>>> -> enu
         @BSys::debugPrintSerial(@B::StringForU32(p_mode.val.height).string)
         @BSys::debugPrintSerial("@")
         @BSys::debugPrintSerial(@B::StringForU32(p_mode.val.bpp).string)
-        if it.bufferMode = AdapterVesa::BUFFER_MODE_DEVICE
+        if it.bufferMode = Adapter::Vesa::BUFFER_MODE_DEVICE
             @BSys::debugPrintSerial(" HW_DB\n")
         else
             @BSys::debugPrintSerial(" SF_DB\n")
@@ -220,22 +221,22 @@ compModes fun: modeA boxed<ptr<blob<Mode>>>, modeB boxed<ptr<blob<Mode>>> -> enu
     @ commit fun: p_mode ptr<blob<Mode>>
         p_metadata ptr<blob<Mode::Metadata::Vesa>> <- p_mode.val.a_metadata.ptr<blob<Mode::Metadata::Vesa>>
 
-        if it.bufferMode = AdapterVesa::BUFFER_MODE_DEVICE
+        if it.bufferMode = Adapter::Vesa::BUFFER_MODE_DEVICE
             // get offset to the new front display area
             displayOffset u32
-            if it.aBackPageBuffer > it.aFrontPageBuffer
+            if it.a_backPageBuffer > it.a_frontPageBuffer
                 displayOffset <- p_mode.val.pitch * p_mode.val.height / 4
             ;
 
             // swap front with back
-            temp a <- it.aFrontPageBuffer
-            it.aFrontPageBuffer <- it.aBackPageBuffer
-            it.aBackPageBuffer <- temp
+            temp a <- it.a_frontPageBuffer
+            it.a_frontPageBuffer <- it.a_backPageBuffer
+            it.a_backPageBuffer <- temp
 
             // set new front buffer
-            AdapterVesa::setDisplayStartRaw(it.aVesaFunctionsTable, displayOffset)
+            AdapterVesa::setDisplayStartRaw(it.a_vesaFunctionsTable, displayOffset)
         else
-            @BSys::memCopy(it.aBackPageBuffer, it.aFrontPageBuffer, p_mode.val.pitch * p_mode.val.height)
+            @BSys::memCopy(it.a_backPageBuffer, it.a_frontPageBuffer, p_mode.val.pitch * p_mode.val.height)
         ;
     ;
 
@@ -258,7 +259,7 @@ compModes fun: modeA boxed<ptr<blob<Mode>>>, modeB boxed<ptr<blob<Mode>>> -> enu
             pixel <- pixel | ((green & 0b1110_0000) >> 3)
             pixel <- pixel | ((blue & 0b1100_0000) >> 6)
 
-            p_pixel ptr<u8> <- {it.aBackPageBuffer + offset}
+            p_pixel ptr<u8> <- {it.a_backPageBuffer + offset}
             p_pixel.val <- pixel
         // 15/16 bit color
         else if p_mode.val.bpp = 15 or p_mode.val.bpp = 16
@@ -267,7 +268,7 @@ compModes fun: modeA boxed<ptr<blob<Mode>>>, modeB boxed<ptr<blob<Mode>>> -> enu
             pixel <- pixel | (green.u16 >> (8 - p_metadata.val.greenSize)) << p_metadata.val.greenPosition
             pixel <- pixel | (blue.u16 >> (8 - p_metadata.val.blueSize)) << p_metadata.val.bluePosition
 
-            p_pixel ptr<u16> <- {it.aBackPageBuffer + offset}
+            p_pixel ptr<u16> <- {it.a_backPageBuffer + offset}
             p_pixel.val <- pixel
         // 24/32 bit color
         else
@@ -276,7 +277,7 @@ compModes fun: modeA boxed<ptr<blob<Mode>>>, modeB boxed<ptr<blob<Mode>>> -> enu
             pixel <- pixel | ((green.u32 >> (8 - p_metadata.val.greenSize)) << p_metadata.val.greenPosition)
             pixel <- pixel | ((blue.u32 >> (8 - p_metadata.val.blueSize)) << p_metadata.val.bluePosition)
 
-            p_pixel ptr<data<u8>> <- {it.aBackPageBuffer + offset}
+            p_pixel ptr<data<u8>> <- {it.a_backPageBuffer + offset}
             p_pixel.val[0] <- ((pixel >> 0) & 0xff).u8
             p_pixel.val[1] <- ((pixel >> 8) & 0xff).u8
             p_pixel.val[2] <- ((pixel >> 16) & 0xff).u8

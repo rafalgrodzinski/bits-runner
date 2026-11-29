@@ -9,8 +9,8 @@
     @ primaryAdapter proto<Adapter>
 
     adapterSvga2 blob<Adapter::Svga2>
-    adapterVesa blob<AdapterVesa>
-    adapterVga blob<AdapterVga>
+    adapterVesa blob<Adapter::Vesa>
+    adapterVga blob<Adapter::Vga>
     adapterNone blob<AdapterNone>
 
     @ init fun
