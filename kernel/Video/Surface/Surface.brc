@@ -1,32 +1,34 @@
 @module Video
 
+@import BSys
+
 @ Surface blob
-    @ iAdapter proto<Adapter>
-    @ pMode ptr<blob<Mode>>
+    @ i_adapter proto<Adapter>
+    @ p_mode ptr<blob<Mode>>
 
     @ getWidth fun -> u32
-        if it.pMode.vadr = 0: ret 0
-        ret it.pMode.val.width
+        if it.p_mode.vadr = 0: ret 0
+        ret it.p_mode.val.width
     ;
 
     @ getHeight fun -> u32
-        if it.pMode.vadr = 0: ret 0
-        ret it.pMode.val.height
+        if it.p_mode.vadr = 0: ret 0
+        ret it.p_mode.val.height
     ;
 
     @ commit fun
-        if it.iAdapter.vadr = 0: ret
-        it.iAdapter.commit(it.pMode)
+        if it.i_adapter.vadr = 0: ret
+        it.i_adapter.commit(it.p_mode)
     ;
 
     @ clear fun: red u8, green u8, blue u8
-        if it.iAdapter.vadr = 0: ret
-        it.iAdapter.clear(it.pMode, red, green, blue)
+        if it.i_adapter.vadr = 0: ret
+        it.i_adapter.clear(it.p_mode, red, green, blue)
     ;
 
     @ drawPixel fun: x u32, y u32, red u8, green u8, blue u8
-        if it.iAdapter.vadr = 0: ret
-        it.iAdapter.drawPixel(it.pMode, x, y, red, green, blue)
+        if it.i_adapter.vadr = 0: ret
+        it.i_adapter.drawPixel(it.p_mode, x, y, red, green, blue)
     ;
 
     @ drawLine fun: x1 u32, y1 u32, x2 u32, y2 u32, red u8, green u8, blue u8
@@ -83,7 +85,7 @@
     ;
 
     @ drawBitmap fun: x u32, y u32, width u32, height u32, bpp u32, a_data a
-        if it.iAdapter.vadr = 0: ret
+        if it.i_adapter.vadr = 0: ret
         p_data ptr<data<u8>> <- a_data.ptr<data<u8>>
         rep pY u32, pY < height, pY <- pY + 1
             rep pX u32, pX < width, pX <- pX + 1
@@ -97,4 +99,14 @@
             ;
         ;
     ;
+;
+
+@ Surface fun: i_adapter proto<Adapter>, p_mode ptr<blob<Mode>> -> ptr<blob<Surface>>
+    p_surface ptr<blob<Surface>> <- @BSys::memAlloc(blob<Surface>.size).ptr<blob<Surface>>
+    if p_surface.vadr = 0: ret {0}
+
+    p_surface.val.i_adapter <- i_adapter
+    p_surface.val.p_mode <- p_mode
+
+    ret p_surface
 ;

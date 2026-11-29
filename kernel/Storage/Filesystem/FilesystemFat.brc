@@ -167,7 +167,7 @@ FilesystemFat::Entry::DELETED u8 <- 0xe5
                 ;
 
                 // Read a single sector with directory entries
-                it.area.readSectors(sector + sectorIndex, 1, aBuffer)
+                if it.area.readSectors(sector + sectorIndex, 1, aBuffer) = 0: ret {0}
 
                 // Iterate over buffered entries
                 rep i u32, i < entriesPerRead and not isFinished, i <- i + 1
@@ -253,7 +253,7 @@ FilesystemFat::Entry::DELETED u8 <- 0xe5
                 sectorIndex <- 0
             ;
 
-            it.area.readSectors(sector + sectorIndex, 1, aBuffer)
+            if it.area.readSectors(sector + sectorIndex, 1, aBuffer) = 0: ret {0}
 
             // Iterate over buffered entries
             rep i u32, i < entriesPerRead, i <- i + 1

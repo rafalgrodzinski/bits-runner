@@ -177,9 +177,11 @@ interrupt_handler_init:
     mov al, 11111111b
     out PIC2_DATA_PORT, al
 
-    pop eax
     lidt [idt_descriptor_protected_mode]
     sti
+
+    pop eax
+
     ret
 
 ;

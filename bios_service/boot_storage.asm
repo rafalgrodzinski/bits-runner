@@ -184,7 +184,6 @@ boot_storage_read_sector_chs_32:
 	push dword .sector
 	call boot_storage_lba_to_chs_32
 
-	mov al, 1 ; read single sector
 	mov bx, .target_adr
 	mov dl, [boot_storage_drive_number]
 	mov edi, 3 ; try reading 3 times
@@ -193,10 +192,12 @@ boot_storage_read_sector_chs_32:
 [bits 16]
 
 .retry_loop:
-	mov ah, 0x02
+	mov ax, 0x0201 ; service 0x02, read 1 sector
 	int 0x13
 	jnc .read_successful
-	dec edi
+	xor ah, ah
+	int 0x13 ; reset drive when retrying
+	dec edi ; decrease tries count
 	jnz .retry_loop
 	jmp .read_failed
 
@@ -356,7 +357,6 @@ boot_storage_write_sector_chs_32:
 	push dword .sector
 	call boot_storage_lba_to_chs_32
 
-	mov al, 1 ; write single sector
 	mov bx, .source_adr
 	mov dl, [boot_storage_drive_number]
 	mov edi, 3 ; try reading 3 times
@@ -365,9 +365,11 @@ boot_storage_write_sector_chs_32:
 [bits 16]
 
 .retry_loop:
-	mov ah, 0x03
+	mov ax, 0x0301 ; service 0x03, write 1 sector
 	int 0x13
 	jnc .read_successful
+	xor ah, ah
+	int 0x13 ; reset drive when retrying
 	dec edi
 	jnz .retry_loop
 	jmp .read_failed

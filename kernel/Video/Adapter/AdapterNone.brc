@@ -6,16 +6,16 @@
         ret modes
     ;
 
-    @ getSurface fun: pMode ptr<blob<Mode>> -> ptr<blob<Surface>>
+    @ getSurface fun: p_mode ptr<blob<Mode>> -> ptr<blob<Surface>>
         ret {0}
     ;
 
-    @ commit fun: pMode ptr<blob<Mode>>
+    @ commit fun: p_mode ptr<blob<Mode>>
     ;
 
-   @  clear fun: pMode ptr<blob<Mode>>, red u8, green u8, blue u8
+   @  clear fun: p_mode ptr<blob<Mode>>, red u8, green u8, blue u8
     ;
 
-    @ drawPixel fun: pMode ptr<blob<Mode>>, x u32, y u32, red u8, green u8, blue u8
+    @ drawPixel fun: p_mode ptr<blob<Mode>>, x u32, y u32, red u8, green u8, blue u8
     ;
 ;

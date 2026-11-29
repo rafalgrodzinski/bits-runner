@@ -1,0 +1,61 @@
+@module Devices
+
+@import BSys
+
+Serial::COM_1 u16 <- 0x03f8
+Serial::COM_2 u16 <- 0x02f8
+
+Serial::OFF_DATA_DLL u16 <- 0 // Data read/write & Divisor Latch Low (for DLAB = 1)
+Serial::OFF_IER_DLH u16 <- 1 // Interrupt Enable Register & Divisor Latch High (for DLAB = 1)
+Serial::OFF_LCR u16 <- 3 // Line Control Register
+Serial::OFF_MCR u16 <- 4 // Modem Control Register
+Serial::OFF_LSR u16 <- 5 // Line Status Register
+
+@ Serial::instance blob<Serial>
+
+@ Serial blob
+    @ init fun
+        it.setBaudRate(1, 9600)
+    ;
+
+    @ read fun: comNum u32 -> u8
+        portBase u16
+        if comNum = 1
+            portBase <- Serial::COM_1
+        else if comNum = 2
+            portBase <- Serial::COM_2
+        else: ret 0
+
+        rep not @BSys::in8(portBase + Serial::OFF_LSR) &? 0x01:
+        ret @BSys::in8(portBase + Serial::OFF_DATA_DLL)
+    ;
+
+    @ write fun: comNum u32, value u8
+        portBase u16
+        if comNum = 1
+            portBase <- Serial::COM_1
+        else if comNum = 2
+            portBase <- Serial::COM_2
+        else: ret
+
+        rep not @BSys::in8(portBase + Serial::OFF_LSR) &? 0x20:
+        @BSys::out8(portBase + Serial::OFF_DATA_DLL, value)
+    ;
+
+    setBaudRate fun: comNum u32, rate u32
+        portBase u16
+        if comNum = 1
+            portBase <- Serial::COM_1
+        else if comNum = 2
+            portBase <- Serial::COM_2
+        else: ret
+
+        divisor u32 <- 115_200 / rate
+
+        lcr u8 <- @BSys::in8(portBase + Serial::OFF_LCR)
+        @BSys::out8(portBase + Serial::OFF_LCR, lcr | 0x80) // Set DLAB
+        @BSys::out8(portBase + Serial::OFF_DATA_DLL, (divisor >> 8).u8)
+        @BSys::out8(portBase + Serial::OFF_IER_DLH, (divisor & 0xff).u8)
+        @BSys::out8(portBase + Serial::OFF_LCR, lcr & 0x7f) // Clear DLAB
+    ;
+;

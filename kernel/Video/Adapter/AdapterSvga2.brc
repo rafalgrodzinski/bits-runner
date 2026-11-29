@@ -1,127 +1,338 @@
 @module Video
 
 @import B
-@import Bus
 @import BSys
 @import Memory
+@import Pci
 
-// PCI
-SVGA2_VENDOR_ID u16 <- 0x15ad
-SVGA2_DEVICE_ID u16 <- 0x0405
+// MARK: PCI
+Adapter::Svga2::VENDOR_ID u16 <- 0x15ad
+Adapter::Svga2::DEVICE_ID u16 <- 0x0405
 
-// Port offsets
-SVGA2_INDEX_PORT u16 <- 0x00
-SVGA2_VALUE_PORT u16 <- 0x01
+// MARK: Mapped memory
+Adapter::Svga2::FRAMEBUFFER_ADR a <- 0xe000_0000
+Adapter::Svga2::COMMANDS_ADR a <- 0xe100_0000
 
-// Specification
-SVGA2_SPECS_VER u32 <- 0x9000_0002
+// MARK: Port offsets
+Adapter::Svga2::INDEX_PORT_OFF u16 <- 0x00
+Adapter::Svga2::VALUE_PORT_OFF u16 <- 0x01
 
-// Registers
-SVGA2_REG_ID u16 <- 0x00
-SVGA2_REG_ENABLE u16 <- 0x01
+// MARK: Specification
+Adapter::Svga2::SPECS_VER_0 u32 <- 0x9000_0000
+Adapter::Svga2::SPECS_VER_1 u32 <- 0x9000_0001
+Adapter::Svga2::SPECS_VER_2 u32 <- 0x9000_0002
 
-SVGA2_REG_WIDTH u16 <- 0x02
-SVGA2_REG_HEIGHT u16 <- 0x03
-SVGA2_REG_BPP u16 <- 0x07
+// MARK: Registers
+Adapter::Svga2::REG_ID u16 <- 0x00
+Adapter::Svga2::REG_CAPS u16 <- 0x11
+Adapter::Svga2::REG_ENABLE u16 <- 0x01
+Adapter::Svga2::REG_CONFIG_DONE u16 <- 0x14
+Adapter::Svga2::REG_TRACES u16 <- 0x2d
 
-SVGA2_REG_FB_START u16 <- 0x0d
-SVGA2_REG_FB_OFFSET u16 <- 0x0e
-SVGA2_REG_FB_SIZE u16 <- 0x10
+Adapter::Svga2::REG_WIDTH u16 <- 0x02
+Adapter::Svga2::REG_HEIGHT u16 <- 0x03
+Adapter::Svga2::REG_MAX_WIDTH u16 <- 0x04
+Adapter::Svga2::REG_MAX_HEIGHT u16 <- 0x05
+Adapter::Svga2::REG_BPP u16 <- 0x07
+Adapter::Svga2::REG_HOST_BPP u16 <- 0x1c
+Adapter::Svga2::REG_PITCH u16 <- 0x0c
+Adapter::Svga2::REG_PITCHLOCK u16 <- 0x20
+Adapter::Svga2::REG_PALETTE_BASE u16 <- 0x400
 
-SVGA2_REG_FIFO_START u16 <- 0x12
-SVGA2_REG_FIFO_SIZE u16 <- 0x13
+Adapter::Svga2::REG_FB_START u16 <- 0x0d
+Adapter::Svga2::REG_FB_OFFSET u16 <- 0x0e
+Adapter::Svga2::REG_FB_SIZE u16 <- 0x10
 
-SVGA2_REG_CAPS u16 <- 0x11
+Adapter::Svga2::REG_FIFO_START u16 <- 0x12
+Adapter::Svga2::REG_FIFO_SIZE u16 <- 0x13
 
-@ AdapterSvga2 blob: Adapter
+Adapter::Svga2::REG_SYNC u16 <- 0x15
+Adapter::Svga2::REG_BUSY u16 <- 0x16
+
+// Capabilities
+Adapter::Svga2::CAP_8BIT_EMULATION u32 <- 0x0000_0100
+
+// MARK: Command Register Offsets
+Adapter::Svga2::CMD_REG_IDX_MIN u32 <- 0
+Adapter::Svga2::CMD_REG_IDX_MAX u32 <- 1
+Adapter::Svga2::CMD_REG_IDX_NEXT_CMD u32 <- 2
+Adapter::Svga2::CMD_REG_IDX_STOP u32 <- 3
+
+// MARK: FIFO Commands
+Adapter::Svga2::CMD_UPDATE u32 <- 1
+
+@ Adapter::Svga2 blob: Adapter
+    modes blob<@B::Array, ptr<blob<Mode>>>
+
+    a_frontPageBuffer a
+    a_backPageBuffer a
+    p_commands ptr<data<u32>>
+    nextCommand u32
+
+    specsVersion u32
+    caps u32
     portBase u16
 
+    @ init fun: p_pciDevice ptr<blob<@Pci::Device>> -> bool
+        // Check if device matches
+        if p_pciDevice.val.vendorId != Adapter::Svga2::VENDOR_ID or p_pciDevice.val.deviceId != Adapter::Svga2::DEVICE_ID: ret false
+        // Enable bus master, memory space, and IO space
+        p_pciDevice.val.sendCommand(0b0111)
+
+        // get base port for registers
+        it.portBase <- (p_pciDevice.val.bar0 - 1).u16
+
+        // check version
+        // try v2
+        it.writeReg(Adapter::Svga2::REG_ID, Adapter::Svga2::SPECS_VER_2)
+        it.specsVersion <- it.readReg(Adapter::Svga2::REG_ID)
+        // try v1
+        if it.specsVersion != Adapter::Svga2::SPECS_VER_2
+            it.writeReg(Adapter::Svga2::REG_ID, Adapter::Svga2::SPECS_VER_1)
+            it.specsVersion <- it.readReg(Adapter::Svga2::REG_ID)
+        ;
+        // try v0
+        if it.specsVersion != Adapter::Svga2::SPECS_VER_2 and it.specsVersion != Adapter::Svga2::SPECS_VER_1
+            it.writeReg(Adapter::Svga2::REG_ID, Adapter::Svga2::SPECS_VER_0)
+            it.specsVersion <- it.readReg(Adapter::Svga2::REG_ID)
+        ;
+
+        if it.specsVersion != Adapter::Svga2::SPECS_VER_2 and it.specsVersion != Adapter::Svga2::SPECS_VER_1 and it.specsVersion != Adapter::Svga2::SPECS_VER_0: ret false
+
+        // get the capabilities
+        it.caps <- it.readReg(Adapter::Svga2::REG_CAPS)
+
+        ret true
+    ;
+
     readReg fun: reg u16 -> u32
-        @BSys::out32(it.portBase + SVGA2_INDEX_PORT, reg)
-        ret @BSys::in32(it.portBase + SVGA2_VALUE_PORT)
+        @BSys::out32(it.portBase + Adapter::Svga2::INDEX_PORT_OFF, reg)
+        ret @BSys::in32(it.portBase + Adapter::Svga2::VALUE_PORT_OFF)
     ;
 
     writeReg fun: reg u16, value u32
-        @BSys::out32(it.portBase + SVGA2_INDEX_PORT, reg)
-        @BSys::out32(it.portBase + SVGA2_VALUE_PORT, value)
+        @BSys::out32(it.portBase + Adapter::Svga2::INDEX_PORT_OFF, reg)
+        @BSys::out32(it.portBase + Adapter::Svga2::VALUE_PORT_OFF, value)
     ;
 
-    @ init fun: devicePci blob<@Bus::DevicePci>
-        // Check if device matches
-        if devicePci.vendorId != SVGA2_VENDOR_ID or devicePci.deviceId != SVGA2_DEVICE_ID: ret
+    cmdWrite fun: command u32
+        it.p_commands.val[it.nextCommand / 4] <- command
 
-        // Enable bus master, memory space, and IO space
-        devicePci.sendCommand(0b0111)
-
-        // get base port for registers
-        it.portBase <- (devicePci.bar0 - 1).u16
-
-        // check version
-        it.writeReg(SVGA2_REG_ID, SVGA2_SPECS_VER)
-        if it.readReg(SVGA2_REG_ID) != SVGA2_SPECS_VER: ret
-
-        fifoStart u32 <- it.readReg(SVGA2_REG_FIFO_START)
-        fifoSize u32 <- it.readReg(SVGA2_REG_FIFO_SIZE)
-        caps u32 <- it.readReg(SVGA2_REG_CAPS)
+        it.nextCommand <- it.nextCommand + 4
+        // Loop back to the start of the buffer
+        if it.nextCommand >= it.p_commands.val[Adapter::Svga2::CMD_REG_IDX_MAX]
+            it.nextCommand <- it.p_commands.val[Adapter::Svga2::CMD_REG_IDX_MIN]
+        ;
     ;
 
-    //
+    cmdCommit fun
+        it.p_commands.val[Adapter::Svga2::CMD_REG_IDX_NEXT_CMD] <- it.nextCommand
+    ;
+
     // MARK: proto<Adapter>
-    //
-
     @ getModes fun -> blob<@B::Array, ptr<blob<Mode>>>
-        modes blob<@B::Array, ptr<blob<Mode>>>
+        if it.modes.count > 0: ret it.modes
+        index u32
 
-        pMode ptr<blob<Mode>> <- @BSys::memAlloc(blob<Mode>.size).ptr<blob<Mode>>
-        pMode.val.id <- 0
-        pMode.val.width <- 1024
-        pMode.val.height <- 768
-        pMode.val.bpp <- 32
-        modes.push(pMode)
+        maxWidth u32 <- it.readReg(Adapter::Svga2::REG_MAX_WIDTH)
+        maxHeight u32 <- it.readReg(Adapter::Svga2::REG_MAX_HEIGHT)
 
-        ret modes
+        // Can we have color depth differ from the host?
+        hostBpp u32 <- it.readReg(Adapter::Svga2::REG_HOST_BPP)
+        isHostBppRequired bool <- not it.caps &? Adapter::Svga2::CAP_8BIT_EMULATION
+
+        // Try getting 1024x768, 800x600, and 640x480 for 32bit, 16bit, and 8bit color depth
+        rep resI u32, resI < 3, resI <- resI + 1
+            rep depthI u32, depthI < 3, depthI <- depthI + 1
+                width u32
+                height u32
+                bpp u32
+
+                if resI = 2
+                    width <- 1024
+                    height <- 768
+                else if resI = 1
+                    width <- 800
+                    height <- 600
+                else
+                    width <- 640
+                    height <- 480
+                ;
+
+                if depthI = 2
+                    bpp <- 32
+                else if depthI = 1
+                    bpp <- 16
+                else
+                    bpp <- 8
+                ;
+
+                if width <= maxWidth and height <= maxHeight and (not isHostBppRequired or bpp = hostBpp)
+                    it.modes.push(
+                        Mode(
+                            index,
+                            width,
+                            height,
+                            bpp,
+                            width * bpp / 8,
+                            0
+                        )
+                    )
+                    index <- index + 1
+
+                    // Debug
+                    @BSys::debugPrintSerial("[VIDEO] available mode: ")
+                    @BSys::debugPrintSerial(@B::StringForU32(width).string)
+                    @BSys::debugPrintSerial("x")
+                    @BSys::debugPrintSerial(@B::StringForU32(height).string)
+                    @BSys::debugPrintSerial("@")
+                    @BSys::debugPrintSerial(@B::StringForU32(bpp).string)
+                    @BSys::debugPrintSerial("\n")
+                ;
+            ;
+        ;
+
+        ret it.modes
     ;
 
-    @ getSurface fun: pMode ptr<blob<Mode>> -> ptr<blob<Surface>>
+    @ getSurface fun: p_mode ptr<blob<Mode>> -> ptr<blob<Surface>>
         // Setup surface
-        pSurface ptr<blob<Surface>> <- @BSys::memAlloc(blob<Surface>.size).ptr<blob<Surface>>
-        pSurface.val.iAdapter <- {it.ptr}
-        pSurface.val.pMode <- pMode
+        p_surface ptr<blob<Surface>> <- Surface({it.ptr}, p_mode)
 
-        // Setup adapter
-        pMetadata ptr<blob<Mode::Metadata::Svga2>> <- pMode.val.aMetadata.ptr<blob<Mode::Metadata::Svga2>>
+        it.writeReg(Adapter::Svga2::REG_ENABLE, 0)
+        it.writeReg(Adapter::Svga2::REG_WIDTH, p_mode.val.width)
+        it.writeReg(Adapter::Svga2::REG_HEIGHT, p_mode.val.height)
+        it.writeReg(Adapter::Svga2::REG_BPP, p_mode.val.bpp)
+        it.writeReg(Adapter::Svga2::REG_ENABLE, 1)
 
-        it.writeReg(SVGA2_REG_WIDTH, pMode.val.width)
-        it.writeReg(SVGA2_REG_HEIGHT, pMode.val.height)
-        it.writeReg(SVGA2_REG_BPP, pMode.val.bpp)
-        it.writeReg(SVGA2_REG_ENABLE, 1)
+        // Map framebuffer memory and setup double buffering
+        fbStart u32 <- it.readReg(Adapter::Svga2::REG_FB_START)
+        fbOffset u32 <- it.readReg(Adapter::Svga2::REG_FB_OFFSET)
+        fbSize u32 <- it.readReg(Adapter::Svga2::REG_FB_SIZE)
 
-        fbStart u32 <- it.readReg(SVGA2_REG_FB_START)
-        fbOffset u32 <- it.readReg(SVGA2_REG_FB_OFFSET)
-        fbSize u32 <- it.readReg(SVGA2_REG_FB_SIZE)
-        pMetadata.val.aFramebuffer <- (fbStart + fbOffset).a
-        @Memory::PagingManager::instance.mapDirectMemory(fbStart.a, fbSize)
+        pageSize u32 <- p_mode.val.height * p_mode.val.pitch
 
-        ret pSurface
+        it.a_backPageBuffer <- @BSys::memAlloc(pageSize)
+
+        it.a_frontPageBuffer <- Adapter::Svga2::FRAMEBUFFER_ADR
+        @Memory::PagingManager::instance.mapMemory(it.a_frontPageBuffer, (fbStart + fbOffset).a, pageSize)
+
+        // Setup commands queue and map FIFO memory
+        fifoStart u32 <- it.readReg(Adapter::Svga2::REG_FIFO_START)
+        fifoSize u32 <- it.readReg(Adapter::Svga2::REG_FIFO_SIZE)
+        it.p_commands <- {Adapter::Svga2::COMMANDS_ADR}
+        @Memory::PagingManager::instance.mapMemory(it.p_commands.vadr, fifoStart.a, fifoSize)
+
+        it.nextCommand <- 16 // We skip the 4 cmd registers
+        it.p_commands.val[Adapter::Svga2::CMD_REG_IDX_MIN] <- it.nextCommand
+        it.p_commands.val[Adapter::Svga2::CMD_REG_IDX_MAX] <- fifoSize
+        it.p_commands.val[Adapter::Svga2::CMD_REG_IDX_NEXT_CMD] <- it.nextCommand
+        it.p_commands.val[Adapter::Svga2::CMD_REG_IDX_STOP] <- it.nextCommand
+
+        it.writeReg(Adapter::Svga2::REG_CONFIG_DONE, 1)
+
+        it.writeReg(Adapter::Svga2::REG_TRACES, 0)
+
+        // Set palette for RGB332 in case of 8 bit color
+        if p_mode.val.bpp = 8
+            rep i u32, i < 256, i <- i + 1
+                red u8 <- (i.u8 & 0b1110_0000) >> 5
+                green u8 <- (i.u8 & 0b0001_1100) >> 2
+                blue u8 <- i.u8 & 0b0000_0011
+
+                // Convert each component into 0..255 range (8 bits)
+                red <- red * 36
+                green <- green * 36
+                blue <- blue * 85
+                
+                // Update the palette
+                it.writeReg(Adapter::Svga2::REG_PALETTE_BASE + i * 3 + 0, red)
+                it.writeReg(Adapter::Svga2::REG_PALETTE_BASE + i * 3 + 1, green)
+                it.writeReg(Adapter::Svga2::REG_PALETTE_BASE + i * 3 + 2, blue)
+            ;
+        ;
+
+        // Debug
+        @BSys::debugPrintSerial("[VIDEO] set mode: ")
+        @BSys::debugPrintSerial(@B::StringForU32(p_mode.val.width).string)
+        @BSys::debugPrintSerial("x")
+        @BSys::debugPrintSerial(@B::StringForU32(p_mode.val.height).string)
+        @BSys::debugPrintSerial("@")
+        @BSys::debugPrintSerial(@B::StringForU32(p_mode.val.bpp).string)
+        @BSys::debugPrintSerial(" SF_DB\n")
+
+        ret p_surface
     ;
 
-    @ commit fun: pMode ptr<blob<Mode>>
+    @ commit fun: p_mode ptr<blob<Mode>>
+        @BSys::memCopy(it.a_backPageBuffer, it.a_frontPageBuffer, p_mode.val.pitch * p_mode.val.height)
+
+        it.cmdWrite(Adapter::Svga2::CMD_UPDATE)
+        it.cmdWrite(0)
+        it.cmdWrite(0)
+        it.cmdWrite(p_mode.val.width)
+        it.cmdWrite(p_mode.val.height)
+        it.cmdCommit()
+
+        it.writeReg(Adapter::Svga2::REG_SYNC, 1)
     ;
 
-    @ clear fun: pMode ptr<blob<Mode>>, red u8, green u8, blue u8
-    ;
-
-    @ drawPixel fun: pMode ptr<blob<Mode>>, x u32, y u32, red u8, green u8, blue u8
-        pMetadata ptr<blob<Mode::Metadata::Svga2>> <- pMode.val.aMetadata.ptr<blob<Mode::Metadata::Svga2>>
-        pitch u32 <- (pMode.val.bpp / 8) * pMode.val.width
-        offset u32 <- y * pitch + (x * (pMode.val.bpp / 8))
-
+    @ clear fun: p_mode ptr<blob<Mode>>, red u8, green u8, blue u8
+        // 8 bit color
+        if p_mode.val.bpp = 8
+            @BSys::memSet8(
+                Adapter::getPixel8(red, green, blue),
+                it.a_backPageBuffer,
+                p_mode.val.width * p_mode.val.height
+            )
+        // 16 bit color
+        else if p_mode.val.bpp = 16
+            pixel u32 <- Adapter::getPixel16(red, green, blue)
+            pixel <- pixel | pixel << 16
+            @BSys::memSet32(
+                pixel,
+                it.a_backPageBuffer,
+                p_mode.val.width * p_mode.val.height * 2
+            )
         // 24 bit color
-        if pMode.val.bpp = 24 or pMode.val.bpp = 32
-            pPixel ptr<data<u8>> <- {pMetadata.val.aFramebuffer + offset}
-            pPixel.val[2] <- red
-            pPixel.val[1] <- green
-            pPixel.val[0] <- blue
+        else if p_mode.val.bpp = 24
+            p_pixels ptr<data<u8>> <- {it.a_backPageBuffer}
+            rep i u32, i < p_mode.val.width * p_mode.val.height, i <- i + 1
+                p_pixels.val[i * 3 + 2] <- red
+                p_pixels.val[i * 3 + 1] <- green
+                p_pixels.val[i * 3 + 0] <- blue
+            ;
+        // 32 bit color
+        else if p_mode.val.bpp = 32
+            @BSys::memSet32(
+                Adapter::getPixel32(red, green, blue),
+                it.a_backPageBuffer,
+                p_mode.val.width * p_mode.val.height * 4
+            )
+        ;
+    ;
+
+    @ drawPixel fun: p_mode ptr<blob<Mode>>, x u32, y u32, red u8, green u8, blue u8
+        offset u32 <- y * p_mode.val.pitch + (x * (p_mode.val.bpp / 8))
+
+        // 8 bit color
+        if p_mode.val.bpp = 8
+            p_pixel ptr<u8> <- {it.a_backPageBuffer + offset}
+            p_pixel.val <- Adapter::getPixel8(red, green, blue)
+        // 16 bit color
+        else if p_mode.val.bpp = 16
+            p_pixel ptr<u16> <- {it.a_backPageBuffer + offset}
+            p_pixel.val <- Adapter::getPixel16(red, green, blue)
+        // 24 bit color
+        else if p_mode.val.bpp = 24
+            p_pixel ptr<data<u8>> <- {it.a_backPageBuffer + offset}
+            p_pixel.val[2] <- red
+            p_pixel.val[1] <- green
+            p_pixel.val[0] <- blue
+        // 32 bit color
+        else if p_mode.val.bpp = 32
+            p_pixel ptr<u32> <- {it.a_backPageBuffer + offset}
+            p_pixel.val <- Adapter::getPixel32(red, green, blue)
         ;
     ;
 ;

@@ -1,8 +1,7 @@
 @module Video
 
 Mode::Metadata::Vesa blob
-    @ aFramebuffer a
-    @ pitch u32
+    @ a_framebuffer a
 
     @ redSize u8
     @ redPosition u8

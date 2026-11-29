@@ -149,7 +149,7 @@ Allocator::FirstFit::FRAME_ALIGNMENT_MASK u32 <- 0xffff_fffc
         pCurrentFrame.val.isFree <- false
 
         // Clear the memory if required
-        if shouldClear: @BSys::memSet(0, pCurrentFrame.vadr + blob<Allocator::FirstFit::Frame>.size, it.getFrameSize(pCurrentFrame))
+        if shouldClear: @BSys::memSet8(0, pCurrentFrame.vadr + blob<Allocator::FirstFit::Frame>.size, it.getFrameSize(pCurrentFrame))
 
         // And the return the address skiping the header
         ret pCurrentFrame.vadr + blob<Allocator::FirstFit::Frame>.size

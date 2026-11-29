@@ -143,9 +143,17 @@ memory_setup_kernel_memory_layout_info_32:
     cmp eax, [esi] ; < base?
     jb .try_next_entry
 
-    ; is above entry?
-    cmp eax, [esi + 8] ; >= base + length
-    jae .try_next_entry
+    ; does the whole page fit inside the entry?
+    mov ebx, [esi]
+    add ebx, [esi + 8]
+    jnc .entry_end_ok
+    mov ebx, 0xffffffff ; clamp to 4 GiB
+
+.entry_end_ok:
+    mov edx, eax
+    add edx, .page_size
+    cmp edx, ebx
+    ja .try_next_entry
 
     ; is usable RAM?
     mov al, [esi + 16]

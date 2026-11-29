@@ -65,6 +65,11 @@ Handler::INT_DEBUG_CALL u32 <- 0x32
             @Term::printString("Page fault accessing memory at: ", @Term::FOREGROUND_RED + @Term::ATTRIB_BLINKING)
             @Term::printHex(@BSys::getCr2(), @Term::FOREGROUND_RED + @Term::ATTRIB_BLINKING)
             @Term::printNewLine()
+
+            @BSys::debugPrintSerial("[KERNEL] Page fault accessing memory at: ")
+            @BSys::debugPrintSerial(@B::StringHexForU32(@BSys::getCr2()).string)
+            @BSys::debugPrintSerial("\n")
+
             rep: @BSys::halt()
         // IRQs
         else if interrupt >= Handler::INT_IRQ0 and interrupt < Handler::INT_IRQ0 + 16
@@ -90,6 +95,13 @@ Handler::INT_DEBUG_CALL u32 <- 0x32
             @Term::printString(", error code: ", @Term::FOREGROUND_RED + @Term::ATTRIB_BLINKING)
             @Term::printHex(errorCode, @Term::FOREGROUND_RED + @Term::ATTRIB_BLINKING)
             @Term::printNewLine()
+
+            @BSys::debugPrintSerial("[KERNEL] Unhandled interrupt: ")
+            @BSys::debugPrintSerial(@B::StringHexForU32(interrupt).string)
+            @BSys::debugPrintSerial(", error code: ")
+            @BSys::debugPrintSerial(@B::StringHexForU32(errorCode).string)
+            @BSys::debugPrintSerial("\n")
+
             rep: @BSys::halt()
         ;
 
