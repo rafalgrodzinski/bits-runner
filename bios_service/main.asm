@@ -407,28 +407,6 @@ restore_protected_mode_interrupts_32:
 
     push eax ; preserve eax
 
-    ; ICW1, initialize
-    mov al, 0x11
-    out PIC1_CMD_PORT, al
-    out PIC2_CMD_PORT, al
-
-    ; ICW2, set IDT offsets
-    mov al, 0x20 ; IDT offset
-    out PIC1_DATA_PORT, al
-    mov al, 0x28 ; IDT offset
-    out PIC2_DATA_PORT, al
-
-    ; ICW3
-    mov al, 0x04 ; accept PIC2 on IRQ2
-    out PIC1_DATA_PORT, al
-    mov al, 0x02 ; mark as secondary
-    out PIC2_DATA_PORT, al
-
-    ; ICW4, set 8086 mode
-    mov al, 0x01
-    out PIC1_DATA_PORT, al
-    out PIC2_DATA_PORT, al
-
     ; restore IRQ masks
     mov al, [saved_pic1_mask]
     out PIC1_DATA_PORT, al
@@ -440,8 +418,6 @@ restore_protected_mode_interrupts_32:
 
     pop eax ; restore preserved eax
 
-    int 0x21 ; re-initializing PIC may mess up PS/2 keyboard/mouse so trigger an interrupt to make sure any pending data is serviced
-
 .end:
     ret
 
@@ -450,21 +426,6 @@ restore_protected_mode_interrupts_32:
 [bits 32]
 switch_to_v86_mode_32:
     cli
-
-;    ; re-intialized real-mode stack if required
-;    cmp esp, STACK_ADR
-;    jbe .no_stack_restore
-;
-;    mov [saved_esp], esp
-;    add dword [saved_esp], 4 ; remove ret eip
-;    push eax
-;    mov eax, esp ; +0 eax, +4 eip
-;
-;    ; use default real mode stack and put the return address on it
-;    mov esp, STACK_ADR
-;    push dword [eax + 4] ; place ret eip
-;    mov eax, [eax] ; restore eax
-;.no_stack_restore:
 
     ; keep current gdt values
     mov [saved_gdt_code], cs
@@ -519,6 +480,9 @@ restore_v86_mode_interrupts_16:
     o32 sidt [idt_descriptor_protected_mode] ; otherwise store it as protected mode
     
     push eax
+    push ecx
+    push esi
+    push edi
 
     ; keep current IRQ mask values
     in al, PIC1_DATA_PORT
@@ -526,27 +490,15 @@ restore_v86_mode_interrupts_16:
     in al, PIC2_DATA_PORT
     mov [saved_pic2_mask], al
 
-    ; ICW1, initialize
-    mov al, 0x11
-    out PIC1_CMD_PORT, al
-    out PIC2_CMD_PORT, al
+    mov si, 0x08 * 4
+    mov di, 0x20 * 4
+    mov cx, 8 * 2
+    rep movsw
 
-    ; ICW2, set IDT offsets
-    mov al, 0x08 ; IDT offset
-    out PIC1_DATA_PORT, al
-    mov al, 0x70 ; IDT offset
-    out PIC2_DATA_PORT, al
-
-    ; ICW3
-    mov al, 0x04 ; accept PIC2 on IRQ2
-    out PIC1_DATA_PORT, al
-    mov al, 0x02 ; mark as secondary
-    out PIC2_DATA_PORT, al
-
-    ; ICW4, set 8086 mode
-    mov al, 0x01
-    out PIC1_DATA_PORT, al
-    out PIC2_DATA_PORT, al
+    mov si, 0x70 * 4
+    mov di, 0x28 * 4
+    mov cx, 8 * 2
+    rep movsw
 
     ; unmask IRQs
     mov al, 0x00
@@ -555,6 +507,9 @@ restore_v86_mode_interrupts_16:
 
     lidt [idt_descriptor_v86_mode]
 
+    pop edi
+    pop esi
+    pop ecx
     pop eax
 
 .end:

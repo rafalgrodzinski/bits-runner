@@ -1,5 +1,7 @@
 @module Syscall
 
+@import B
+
 syscallRaw raw<"={eax}, m, m, m, m, m, m, ~{ebx}, ~{ecx}, ~{edx}, ~{esi}, ~{edi}">: /*$1*/syscallNumber u32, /*$2*/arg0 u32, /*$3*/arg1 u32, /*s4*/arg2 u32, /*s5*/arg3 u32, /*s6*/arg4 u32 -> /*$0*/u32
     mov eax, $1
     mov ebx, $2
@@ -235,6 +237,7 @@ Audio::STOP u32 <- 0x701
 Debug::DUMP_PAGING u32 <- 0x00
 Debug::DUMP_STACK u32 <- 0x01
 Debug::DUMP_MEMORY u32 <- 0x02
+Debug::PRINT u32 <- 0x03
 
 @ debugCallRaw raw<"m, m, m, ~{eax}, ~{ebx}, ~{ecx}">: /*$0*/debugCallNumber u32, /*$1*/arg0 u32, /*$2*/arg1 u32
     mov eax, $0
@@ -257,4 +260,8 @@ Debug::DUMP_MEMORY u32 <- 0x02
 
 @ Debug::dumpMemory fun: aMem a, size u32
     debugCallRaw(Debug::DUMP_MEMORY, aMem.u32, size)
+;
+
+@ Debug::print fun: string blob<@B::String>
+    debugCallRaw(Debug::PRINT, string.adr.u32, 0)
 ;
