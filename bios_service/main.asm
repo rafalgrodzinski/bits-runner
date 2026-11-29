@@ -513,10 +513,10 @@ switch_to_v86_mode_32:
 [bits 16]
 restore_v86_mode_interrupts_16:
     ; Check currently active interrupts descriptor
-    sidt [idt_descriptor_current]
+    o32 sidt [idt_descriptor_current]
     cmp dword [idt_descriptor_current + 2], 0
     je .end 
-    sidt [idt_descriptor_protected_mode] ; otherwise store it as protected mode
+    o32 sidt [idt_descriptor_protected_mode] ; otherwise store it as protected mode
     
     push eax
 
