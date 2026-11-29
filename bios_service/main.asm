@@ -440,6 +440,8 @@ restore_protected_mode_interrupts_32:
 
     pop eax ; restore preserved eax
 
+    int 0x21 ; re-initializing PIC may mess up PS/2 keyboard/mouse so trigger an interrupt to make sure any pending data is serviced
+
 .end:
     ret
 
