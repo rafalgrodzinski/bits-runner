@@ -213,12 +213,12 @@ Adapter::Vga::MODE_ID_640x480x4 u32 <- 0x00
             @BSys::out8(Adapter::Vga::PORT_SC_INDEX, Adapter::Vga::REG_MAP_MASK)
             @BSys::out8(Adapter::Vga::PORT_SC_DATA, 0x0f)
 
-            @BSys::memSet(pixel, it.p_backPageBuffer.vadr, p_mode.val.width * p_mode.val.height / 4)
+            @BSys::memSet8(pixel, it.p_backPageBuffer.vadr, p_mode.val.width * p_mode.val.height / 4)
         else if p_mode.val.id = Adapter::Vga::MODE_ID_640x480x4
             rep planeIndex u32, planeIndex < 4, planeIndex <- planeIndex + 1
                 planeOffset u32 <- planeIndex * p_mode.val.width * p_mode.val.height / 8
                 value u8 <- if pixel &? (1 << planeIndex): 0xff else: 0x00
-                @BSys::memSet(value, it.p_backPageBuffer.vadr + planeOffset, p_mode.val.width * p_mode.val.height / 8)
+                @BSys::memSet8(value, it.p_backPageBuffer.vadr + planeOffset, p_mode.val.width * p_mode.val.height / 8)
             ;
         ;
     ;

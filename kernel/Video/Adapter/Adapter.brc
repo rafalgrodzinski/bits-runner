@@ -11,3 +11,25 @@
     drawPixel fun: pMode ptr<blob<Mode>>, x u32, y u32, red u8, green u8, blue u8
     //drawLine fun: x1 u32, y1 u32, x2 u32, y2 u32, color u32
 ;
+
+Adapter::getPixel8 fun: red u8, green u8, blue u8 -> u8
+    pixel u8
+    pixel <- pixel | (red & 0b1110_0000)
+    pixel <- pixel | ((green & 0b1110_0000) >> 3)
+    pixel <- pixel | ((blue & 0b1100_0000) >> 6)
+    ret pixel
+;
+
+Adapter::getPixel16 fun: red u8, green u8, blue u8 -> u16
+    pixel u16
+    pixel <- pixel | (red.u16 >> 3) << 11
+    pixel <- pixel | (green.u16 >> 2) << 5
+    pixel <- pixel | (blue.u16 >> 3) << 0
+    ret pixel
+;
+
+Adapter::getPixel32 fun: red u8, green u8, blue u8 -> u32
+    pixel u32
+    pixel <- red << 16 | green << 8 | blue
+    ret pixel
+;

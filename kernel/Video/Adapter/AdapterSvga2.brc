@@ -278,10 +278,33 @@ Adapter::Svga2::CMD_UPDATE u32 <- 1
     ;
 
     @ clear fun: p_mode ptr<blob<Mode>>, red u8, green u8, blue u8
-        rep y u32, y < p_mode.val.height, y <- y + 1
-            rep x u32, x < p_mode.val.width, x <- x + 1
-                it.drawPixel(p_mode, x, y, red, green, blue)
+        if p_mode.val.bpp = 8
+            @BSys::memSet8(
+                Adapter::getPixel8(red, green, blue),
+                it.a_backPageBuffer,
+                p_mode.val.width * p_mode.val.height
+            )
+        else if p_mode.val.bpp = 16
+            pixel u32 <- Adapter::getPixel16(red, green, blue)
+            pixel <- pixel | pixel << 16
+            @BSys::memSet32(
+                pixel,
+                it.a_backPageBuffer,
+                p_mode.val.width * p_mode.val.height * 2
+            )
+        else if p_mode.val.bpp = 24
+            p_pixel ptr<data<u8>> <- {it.a_backPageBuffer}
+            rep i u32, i < p_mode.val.width * p_mode.val.height, i <- i + 1
+                p_pixel.val[i * 3 + 2] <- red
+                p_pixel.val[i * 3 + 1] <- green
+                p_pixel.val[i * 3 + 0] <- blue
             ;
+        else if p_mode.val.bpp = 32
+            @BSys::memSet32(
+                Adapter::getPixel32(red, green, blue),
+                it.a_backPageBuffer,
+                p_mode.val.width * p_mode.val.height * 4
+            )
         ;
     ;
 
@@ -290,28 +313,22 @@ Adapter::Svga2::CMD_UPDATE u32 <- 1
 
         // 8 bit color (RGB332)
         if p_mode.val.bpp = 8
-            pixel u8
-            pixel <- pixel | (red & 0b1110_0000)
-            pixel <- pixel | ((green & 0b1110_0000) >> 3)
-            pixel <- pixel | ((blue & 0b1100_0000) >> 6)
-
             p_pixel ptr<u8> <- {it.a_backPageBuffer + offset}
-            p_pixel.val <- pixel
+            p_pixel.val <- Adapter::getPixel8(red, green, blue)
         // 16 bit color
         else if p_mode.val.bpp = 16
-            pixel u16
-            pixel <- pixel | (red.u16 >> 3) << 11
-            pixel <- pixel | (green.u16 >> 2) << 5
-            pixel <- pixel | (blue.u16 >> 3) << 0
-
             p_pixel ptr<u16> <- {it.a_backPageBuffer + offset}
-            p_pixel.val <- pixel
-        // 24/32 bit color
-        else
+            p_pixel.val <- Adapter::getPixel16(red, green, blue)
+        // 24 bit color
+        else if p_mode.val.bpp = 24
             p_pixel ptr<data<u8>> <- {it.a_backPageBuffer + offset}
             p_pixel.val[2] <- red
             p_pixel.val[1] <- green
             p_pixel.val[0] <- blue
+        // 32 bit color
+        else if p_mode.val.bpp = 32
+            p_pixel ptr<u32> <- {it.a_backPageBuffer + offset}
+            p_pixel.val <- Adapter::getPixel32(red, green, blue)
         ;
     ;
 ;

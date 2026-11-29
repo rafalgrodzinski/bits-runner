@@ -18,20 +18,53 @@
     @Memory::HeapManager::instance.free(adr)
 ;
 
-@ memCopy raw<"r, r, r, ~{esi}, ~{edi}, ~{ecx}, ~{memory}">: /*$0*/aSource a, /*$1*/aTarget a, /*$2*/size u32
+@ memCopy raw<"r, r, r, ~{esi}, ~{edi}, ~{ecx}, ~{memory}">: /*$0*/a_source a, /*$1*/a_target a, /*$2*/size u32
+    test $0, 3
+    jnz .not_aligned${:uid}
+
+    test $1, 3
+    jnz .not_aligned${:uid}
+
+    test $2, 3
+    jnz .not_aligned${:uid}
+
+    mov esi, $0
+    mov edi, $1
+    mov ecx, $2
+    shr ecx, 2
+    cld
+    rep movsd
+
+    jmp .end${:uid}
+
+.not_aligned${:uid}:
     mov esi, $0
     mov edi, $1
     mov ecx, $2
     cld
     rep movsb
+.end${:uid}:
 ;
 
-@ memSet raw<"r, r, r, ~{eax}, ~{edi}, ~{ecx}, ~{memory}">: /*$0*/value u8, /*$1*/aTarget a, /*$2*/size u32
+@ memSet8 raw<"r, r, r, ~{eax}, ~{edi}, ~{ecx}, ~{memory}">: /*$0*/value u8, /*$1*/a_target a, /*$2*/size u32
     mov al, $0
     mov edi, $1
     mov ecx, $2
     cld
     rep stosb
+;
+
+@ memSet32 raw<"r, r, r, ~{eax}, ~{edi}, ~{ecx}, ~{memory}">: /*$0*/value u32, /*$1*/a_target a, /*$2*/size u32
+    mov eax, $0
+
+    mov edi, $1
+    and edi, 0xfffffffc
+
+    mov ecx, $2
+    shr ecx, 2
+
+    cld
+    rep stosd
 ;
 
 // Print
