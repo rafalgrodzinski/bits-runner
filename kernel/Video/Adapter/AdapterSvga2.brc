@@ -27,6 +27,7 @@ Adapter::Svga2::REG_ID u16 <- 0x00
 Adapter::Svga2::REG_CAPS u16 <- 0x11
 Adapter::Svga2::REG_ENABLE u16 <- 0x01
 Adapter::Svga2::REG_CONFIG_DONE u16 <- 0x14
+Adapter::Svga2::REG_TRACES u16 <- 0x2d
 
 Adapter::Svga2::REG_WIDTH u16 <- 0x02
 Adapter::Svga2::REG_HEIGHT u16 <- 0x03
@@ -36,6 +37,7 @@ Adapter::Svga2::REG_BPP u16 <- 0x07
 Adapter::Svga2::REG_HOST_BPP u16 <- 0x1c
 Adapter::Svga2::REG_PITCH u16 <- 0x0c
 Adapter::Svga2::REG_PITCHLOCK u16 <- 0x20
+Adapter::Svga2::REG_PALETTE_BASE u16 <- 0x400
 
 Adapter::Svga2::REG_FB_START u16 <- 0x0d
 Adapter::Svga2::REG_FB_OFFSET u16 <- 0x0e
@@ -46,8 +48,6 @@ Adapter::Svga2::REG_FIFO_SIZE u16 <- 0x13
 
 Adapter::Svga2::REG_SYNC u16 <- 0x15
 Adapter::Svga2::REG_BUSY u16 <- 0x16
-
-Adapter::Svga2::REG_PALETTE_BASE u16 <- 0x400
 
 // Capabilities
 Adapter::Svga2::CAP_8BIT_EMULATION u32 <- 0x0000_0100
@@ -231,6 +231,8 @@ Adapter::Svga2::CMD_UPDATE u32 <- 1
 
         it.writeReg(Adapter::Svga2::REG_CONFIG_DONE, 1)
 
+        it.writeReg(Adapter::Svga2::REG_TRACES, 0)
+
         // Set palette for RGB332 in case of 8 bit color
         if p_mode.val.bpp = 8
             rep i u32, i < 256, i <- i + 1
@@ -263,9 +265,6 @@ Adapter::Svga2::CMD_UPDATE u32 <- 1
     ;
 
     @ commit fun: p_mode ptr<blob<Mode>>
-        // Wait for current commands to clear
-        rep it.readReg(Adapter::Svga2::REG_BUSY) != 0:
-
         @BSys::memCopy(it.a_backPageBuffer, it.a_frontPageBuffer, p_mode.val.pitch * p_mode.val.height)
 
         it.cmdWrite(Adapter::Svga2::CMD_UPDATE)
