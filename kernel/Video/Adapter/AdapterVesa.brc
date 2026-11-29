@@ -197,7 +197,7 @@ compModes fun: modeA boxed<ptr<blob<Mode>>>, modeB boxed<ptr<blob<Mode>>> -> enu
         ;
 
         // Debug
-        @BSys::debugPrintSerial("[VIDEO] mode: ")
+        @BSys::debugPrintSerial("[VIDEO] set mode: ")
         @BSys::debugPrintSerial(@B::StringForU32(p_mode.val.width).string)
         @BSys::debugPrintSerial("x")
         @BSys::debugPrintSerial(@B::StringForU32(p_mode.val.height).string)

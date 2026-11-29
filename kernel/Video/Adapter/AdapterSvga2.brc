@@ -48,6 +48,8 @@ Adapter::Svga2::REG_FIFO_SIZE u16 <- 0x13
 Adapter::Svga2::REG_SYNC u16 <- 0x15
 Adapter::Svga2::REG_BUSY u16 <- 0x16
 
+Adapter::Svga2::REG_PALETTE_BASE u16 <- 0x400
+
 // Capabilities
 Adapter::Svga2::CAP_8BIT_EMULATION u32 <- 0x0000_0100
 
@@ -202,6 +204,25 @@ Adapter::Svga2::CMD_UPDATE u32 <- 1
 
         it.writeReg(Adapter::Svga2::REG_CONFIG_DONE, 1)
 
+        // Set palette for RGB332 in case of 8 bit color
+        if p_mode.val.bpp = 8
+            rep i u32, i < 256, i <- i + 1
+                red u8 <- (i.u8 & 0b1110_0000) >> 5
+                green u8 <- (i.u8 & 0b0001_1100) >> 2
+                blue u8 <- i.u8 & 0b0000_0011
+
+                // Convert each component into 0..255 range
+                red <- red * 36
+                green <- green * 36
+                blue <- blue * 85
+                
+                // Update the palette
+                it.writeReg(Adapter::Svga2::REG_PALETTE_BASE + i * 3 + 0, red)
+                it.writeReg(Adapter::Svga2::REG_PALETTE_BASE + i * 3 + 1, green)
+                it.writeReg(Adapter::Svga2::REG_PALETTE_BASE + i * 3 + 2, blue)
+            ;
+        ;
+
         // Debug
         @BSys::debugPrintSerial("[VIDEO] set mode: ")
         @BSys::debugPrintSerial(@B::StringForU32(p_mode.val.width).string)
@@ -209,12 +230,6 @@ Adapter::Svga2::CMD_UPDATE u32 <- 1
         @BSys::debugPrintSerial(@B::StringForU32(p_mode.val.height).string)
         @BSys::debugPrintSerial("@")
         @BSys::debugPrintSerial(@B::StringForU32(p_mode.val.bpp).string)
-        @BSys::debugPrintSerial(", fbStart: ")
-        @BSys::debugPrintSerial(@B::StringHexForU32(fbStart).string)
-        @BSys::debugPrintSerial(", fbOff: ")
-        @BSys::debugPrintSerial(@B::StringHexForU32(fbOffset).string)
-        @BSys::debugPrintSerial(", fbSize: ")
-        @BSys::debugPrintSerial(@B::StringHexForU32(fbSize).string)
         @BSys::debugPrintSerial("\n")
 
         ret p_surface
@@ -245,8 +260,17 @@ Adapter::Svga2::CMD_UPDATE u32 <- 1
     @ drawPixel fun: p_mode ptr<blob<Mode>>, x u32, y u32, red u8, green u8, blue u8
         offset u32 <- y * p_mode.val.pitch + (x * (p_mode.val.bpp / 8))
 
+        // 8 bit color (RGB332)
+        if p_mode.val.bpp = 8
+            pixel u8
+            pixel <- pixel | (red & 0b1110_0000)
+            pixel <- pixel | ((green & 0b1110_0000) >> 3)
+            pixel <- pixel | ((blue & 0b1100_0000) >> 6)
+
+            p_pixel ptr<u8> <- {it.a_frontBuffer + offset}
+            p_pixel.val <- pixel
         // 16 bit color
-        if p_mode.val.bpp = 16
+        else if p_mode.val.bpp = 16
             pixel u16
             pixel <- pixel | (red.u16 >> 3) << 11
             pixel <- pixel | (green.u16 >> 2) << 5
@@ -255,7 +279,7 @@ Adapter::Svga2::CMD_UPDATE u32 <- 1
             p_pixel ptr<u16> <- {it.a_frontBuffer + offset}
             p_pixel.val <- pixel
         // 24/32 bit color
-        else if p_mode.val.bpp = 24 or p_mode.val.bpp = 32
+        else
             p_pixel ptr<data<u8>> <- {it.a_frontBuffer + offset}
             p_pixel.val[2] <- red
             p_pixel.val[1] <- green

@@ -72,6 +72,8 @@ To execute commands:
 0x16 SVGA_REG_BUSY # 1 Indicates that commands are being processed
 
 0x1c SVGA_REG_HOST_BPP # Host color depth
+
+0x400 SVGA_REG_PALETTE_BASE # start of 256 * 3 rgb entries for the palette in indexed mode
 ```
 
 ### Capabilities
