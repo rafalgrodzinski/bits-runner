@@ -412,20 +412,24 @@ demo_6 fun
     @Syscall::Video::clear(resourceId, 100, 100, 100)
     @Syscall::Video::commit(resourceId)
 
-    p_fsNode ptr<blob<@B::FsNode>> <- @B::FsNode(@B::String("/APPS/KUMAKO.BMP"))
     p_bitmap ptr<blob<@BR::Bitmap>>
+    bitmapWidth u32
+    bitmapHeight u32
+    p_fsNode ptr<blob<@B::FsNode>> <- @B::FsNode(@B::String("/APPS/KUMAKO.BMP"))
     match p_fsNode.val.getFile({}.enum<@B::FsNode::Mode>::Open)
         enum<@B::Result, ptr<blob<@B::File>>>::Success
             match @BR::Bitmap($0.val.ptr<blob<@B::File>>)
                 enum<@B::Result, ptr<blob<@BR::Bitmap>>>::Success
                     p_bitmap <- $0.val.ptr<blob<@BR::Bitmap>>
+                    bitmapWidth <- p_bitmap.val.width
+                    bitmapHeight <- p_bitmap.val.height
                 ;
             ;
         ;
     ;
 
-    xPos s32 <- (width.s32 - p_bitmap.val.width) / 2
-    yPos s32 <- (height.s32 - p_bitmap.val.height) / 2
+    xPos s32 <- (width - bitmapWidth) / 2
+    yPos s32 <- (height - bitmapHeight) / 2
 
     rep demoMode = 6
         readKeyboard()
@@ -434,14 +438,14 @@ demo_6 fun
         xPos <- xPos + mouseState.deltaX
         yPos <- yPos - mouseState.deltaY
 
-        if xPos > width.s32 - p_bitmap.val.width
-            xPos <- width.s32 - p_bitmap.val.width
+        if xPos > width - bitmapWidth
+            xPos <- width - bitmapWidth
         else if xPos < 0
             xPos <- 0
         ;
 
-        if yPos > height - p_bitmap.val.height
-            yPos <- height - p_bitmap.val.height
+        if yPos > height - bitmapHeight
+            yPos <- height - bitmapHeight
         else if yPos < 0
             yPos <- 0
         ;
@@ -455,7 +459,7 @@ demo_6 fun
                 p_bitmap.val.width,
                 p_bitmap.val.height,
                 p_bitmap.val.bpp,
-                 p_bitmap.val.a_data
+                p_bitmap.val.a_data
             )
         ;
         @Syscall::Video::commit(resourceId)

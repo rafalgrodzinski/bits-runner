@@ -61,7 +61,7 @@ HandlerSyscall::Audio::STOP u32 <- 0x701
 
 @ HandlerSyscall blob
     handle fun: eax u32, ebx u32, ecx u32, edx u32, esi u32, edi u32 -> u32
-        // System
+        // MARK: System
         if eax = HandlerSyscall::System::REBOOT
             @BiosService::reboot()
         else if eax = HandlerSyscall::System::GET_TIMESTAMP
@@ -120,7 +120,7 @@ HandlerSyscall::Audio::STOP u32 <- 0x701
             ;
         else if eax = HandlerSyscall::System::RELEASE_RESOURCE
             // TODO
-        // Memory
+        // MARK: Memory
         else if eax = HandlerSyscall::Memory::GET_INFO
             pInfoMem ptr<data<u32>> <- ebx.a.ptr<data<u32>>
             pInfoMem.val[0] <- @Memory::PagingManager::instance.getTotalSize()
@@ -148,12 +148,12 @@ HandlerSyscall::Audio::STOP u32 <- 0x701
                 ebx,
                 pCurrentProcess.val.linearMemLimit
             )
-        // Process
+        // MARK: Process
         else if eax = HandlerSyscall::Process::YIELD
             @Dispatch::Dispatcher::instance.yield()
         else if eax = HandlerSyscall::Process::SLEEP
             @Dispatch::Dispatcher::instance.sleep(ebx)
-        // Storage
+        // MARK: Storage
         else if eax = HandlerSyscall::Storage::GET_ENTRY_INFO
             resourceId u32 <- ebx
             pEntryInfo ptr<data<u32>> <- ecx.a.ptr<data<u32>>
@@ -193,7 +193,7 @@ HandlerSyscall::Audio::STOP u32 <- 0x701
             pEntry ptr<blob<@Storage::Entry>> <- pCurrentProcess.val.resourceForResourceId(resourceId).ptr<blob<@Storage::Entry>>
             if pEntry.vadr != 0: ret pEntry.val.write(startByte, bytesCount, sourceAddress)
             ret 0
-        // Input
+        // MARK: Input
         else if eax = HandlerSyscall::Input::KEYBOARD_GET_CHARACTER
             ret @Input::instance.primaryKeyboard.getCharacter()
         else if eax = HandlerSyscall::Input::MOUSE_GET_STATE

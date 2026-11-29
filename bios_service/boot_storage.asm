@@ -195,6 +195,8 @@ boot_storage_read_sector_chs_32:
 	mov ax, 0x0201 ; service 0x02, read 1 sector
 	int 0x13
 	jnc .read_successful
+	xor ah, ah
+	int 0x13 ; reset drive when retrying
 	dec edi ; decrease tries count
 	jnz .retry_loop
 	jmp .read_failed
@@ -366,6 +368,8 @@ boot_storage_write_sector_chs_32:
 	mov ax, 0x0301 ; service 0x03, write 1 sector
 	int 0x13
 	jnc .read_successful
+	xor ah, ah
+	int 0x13 ; reset drive when retrying
 	dec edi
 	jnz .retry_loop
 	jmp .read_failed
