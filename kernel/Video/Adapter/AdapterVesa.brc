@@ -250,10 +250,40 @@ compModes fun: modeA boxed<ptr<blob<Mode>>>, modeB boxed<ptr<blob<Mode>>> -> enu
     ;
 
     @ clear fun: p_mode ptr<blob<Mode>>, red u8, green u8, blue u8
-        rep y u32, y < p_mode.val.height, y <- y + 1
-            rep x u32, x < p_mode.val.width, x <- x + 1
-                it.drawPixel(p_mode, x, y, red, green, blue)
+        p_metadata ptr<blob<Mode::Metadata::Vesa>> <- p_mode.val.a_metadata.ptr<blob<Mode::Metadata::Vesa>>
+
+        // 8 bit color
+        if p_mode.val.bpp = 8
+            @BSys::memSet8(
+                Adapter::getPixel8(red, green, blue),
+                it.a_backPageBuffer,
+                p_mode.val.width * p_mode.val.height
+            )
+        // 15/16 bit color
+        else if p_mode.val.bpp = 15 or p_mode.val.bpp = 16
+            pixel u32 <- Adapter::Vesa::getPixel16(red, green, blue, p_metadata)
+            pixel <- pixel | pixel << 16
+            @BSys::memSet32(
+                pixel,
+                it.a_backPageBuffer,
+                p_mode.val.width * p_mode.val.height * 2
+            )
+        // 24 bit color
+        else if p_mode.val.bpp = 24
+            pixel u32 <- Adapter::Vesa::getPixel16(red, green, blue, p_metadata)
+            p_pixels ptr<data<u8>> <- {it.a_backPageBuffer}
+            rep i u32, i < p_mode.val.width * p_mode.val.height, i <- i + 1
+                p_pixels.val[i * 3 + 0] <- ((pixel >> 0) & 0xff).u8
+                p_pixels.val[i * 3 + 1] <- ((pixel >> 8) & 0xff).u8
+                p_pixels.val[i * 3 + 2] <- ((pixel >> 16) & 0xff).u8
             ;
+        // 32 bit color
+        else if p_mode.val.bpp = 32
+            @BSys::memSet32(
+                Adapter::Vesa::getPixel32(red, green, blue, p_metadata),
+                it.a_backPageBuffer,
+                p_mode.val.width * p_mode.val.height * 4
+            )
         ;
     ;
 
@@ -261,38 +291,43 @@ compModes fun: modeA boxed<ptr<blob<Mode>>>, modeB boxed<ptr<blob<Mode>>> -> enu
         p_metadata ptr<blob<Mode::Metadata::Vesa>> <- p_mode.val.a_metadata.ptr<blob<Mode::Metadata::Vesa>>
         offset u32 <- y * p_mode.val.pitch + (x * ((p_mode.val.bpp + 7) / 8))
 
-        // 8 bit color (RGB332)
+        // 8 bit color
         if p_mode.val.bpp = 8
-            pixel u8
-            pixel <- pixel | (red & 0b1110_0000)
-            pixel <- pixel | ((green & 0b1110_0000) >> 3)
-            pixel <- pixel | ((blue & 0b1100_0000) >> 6)
-
             p_pixel ptr<u8> <- {it.a_backPageBuffer + offset}
-            p_pixel.val <- pixel
+            p_pixel.val <- Adapter::getPixel8(red, green, blue)
         // 15/16 bit color
         else if p_mode.val.bpp = 15 or p_mode.val.bpp = 16
-            pixel u16
-            pixel <- pixel | (red.u16 >> (8 - p_metadata.val.redSize)) << p_metadata.val.redPosition
-            pixel <- pixel | (green.u16 >> (8 - p_metadata.val.greenSize)) << p_metadata.val.greenPosition
-            pixel <- pixel | (blue.u16 >> (8 - p_metadata.val.blueSize)) << p_metadata.val.bluePosition
-
             p_pixel ptr<u16> <- {it.a_backPageBuffer + offset}
-            p_pixel.val <- pixel
-        // 24/32 bit color
-        else
-            pixel u32
-            pixel <- pixel | ((red.u32 >> (8 - p_metadata.val.redSize)) << p_metadata.val.redPosition)
-            pixel <- pixel | ((green.u32 >> (8 - p_metadata.val.greenSize)) << p_metadata.val.greenPosition)
-            pixel <- pixel | ((blue.u32 >> (8 - p_metadata.val.blueSize)) << p_metadata.val.bluePosition)
-
+            p_pixel.val <- Adapter::Vesa::getPixel16(red, green, blue, p_metadata)
+        // 24 bit color
+        else if p_mode.val.bpp = 24
+            pixel u32 <- Adapter::Vesa::getPixel32(red, green, blue, p_metadata)
             p_pixel ptr<data<u8>> <- {it.a_backPageBuffer + offset}
             p_pixel.val[0] <- ((pixel >> 0) & 0xff).u8
             p_pixel.val[1] <- ((pixel >> 8) & 0xff).u8
             p_pixel.val[2] <- ((pixel >> 16) & 0xff).u8
-            if (p_mode.val.bpp = 32): p_pixel.val[3] <- ((pixel >> 24) & 0xff).u8
+        // 32 bit color
+        else if p_mode.val.bpp = 32
+            p_pixel ptr<u32> <- {it.a_backPageBuffer + offset}
+            p_pixel.val <- Adapter::Vesa::getPixel32(red, green, blue, p_metadata)
         ;
     ;
+;
+
+Adapter::Vesa::getPixel16 fun: red u8, green u8, blue u8, p_metadata ptr<blob<Mode::Metadata::Vesa>> -> u16
+    pixel u16
+    pixel <- pixel | (red.u16 >> (8 - p_metadata.val.redSize)) << p_metadata.val.redPosition
+    pixel <- pixel | (green.u16 >> (8 - p_metadata.val.greenSize)) << p_metadata.val.greenPosition
+    pixel <- pixel | (blue.u16 >> (8 - p_metadata.val.blueSize)) << p_metadata.val.bluePosition
+    ret pixel
+;
+
+Adapter::Vesa::getPixel32 fun: red u8, green u8, blue u8, p_metadata ptr<blob<Mode::Metadata::Vesa>> -> u32
+    pixel u32
+    pixel <- pixel | ((red.u32 >> (8 - p_metadata.val.redSize)) << p_metadata.val.redPosition)
+    pixel <- pixel | ((green.u32 >> (8 - p_metadata.val.greenSize)) << p_metadata.val.greenPosition)
+    pixel <- pixel | ((blue.u32 >> (8 - p_metadata.val.blueSize)) << p_metadata.val.bluePosition)
+    ret pixel
 ;
 
 AdapterVesa::setDisplayStartRaw raw<"m, m, ~{eax}, ~{ebx}, ~{ecx}, ~{edx}, ~{esi}, ~{edi}, ~{memory}">: a_functionsTable a, displayOffset u32

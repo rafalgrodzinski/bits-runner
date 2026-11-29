@@ -278,12 +278,14 @@ Adapter::Svga2::CMD_UPDATE u32 <- 1
     ;
 
     @ clear fun: p_mode ptr<blob<Mode>>, red u8, green u8, blue u8
+        // 8 bit color
         if p_mode.val.bpp = 8
             @BSys::memSet8(
                 Adapter::getPixel8(red, green, blue),
                 it.a_backPageBuffer,
                 p_mode.val.width * p_mode.val.height
             )
+        // 16 bit color
         else if p_mode.val.bpp = 16
             pixel u32 <- Adapter::getPixel16(red, green, blue)
             pixel <- pixel | pixel << 16
@@ -292,13 +294,15 @@ Adapter::Svga2::CMD_UPDATE u32 <- 1
                 it.a_backPageBuffer,
                 p_mode.val.width * p_mode.val.height * 2
             )
+        // 24 bit color
         else if p_mode.val.bpp = 24
-            p_pixel ptr<data<u8>> <- {it.a_backPageBuffer}
+            p_pixels ptr<data<u8>> <- {it.a_backPageBuffer}
             rep i u32, i < p_mode.val.width * p_mode.val.height, i <- i + 1
-                p_pixel.val[i * 3 + 2] <- red
-                p_pixel.val[i * 3 + 1] <- green
-                p_pixel.val[i * 3 + 0] <- blue
+                p_pixels.val[i * 3 + 2] <- red
+                p_pixels.val[i * 3 + 1] <- green
+                p_pixels.val[i * 3 + 0] <- blue
             ;
+        // 32 bit color
         else if p_mode.val.bpp = 32
             @BSys::memSet32(
                 Adapter::getPixel32(red, green, blue),
@@ -311,7 +315,7 @@ Adapter::Svga2::CMD_UPDATE u32 <- 1
     @ drawPixel fun: p_mode ptr<blob<Mode>>, x u32, y u32, red u8, green u8, blue u8
         offset u32 <- y * p_mode.val.pitch + (x * (p_mode.val.bpp / 8))
 
-        // 8 bit color (RGB332)
+        // 8 bit color
         if p_mode.val.bpp = 8
             p_pixel ptr<u8> <- {it.a_backPageBuffer + offset}
             p_pixel.val <- Adapter::getPixel8(red, green, blue)
