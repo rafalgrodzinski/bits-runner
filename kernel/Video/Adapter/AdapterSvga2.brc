@@ -64,7 +64,8 @@ Adapter::Svga2::CMD_UPDATE u32 <- 1
 @ Adapter::Svga2 blob: Adapter
     modes blob<@B::Array, ptr<blob<Mode>>>
 
-    a_frontBuffer a
+    a_frontPageBuffer a
+    a_backPageBuffer a
     p_commands ptr<data<u32>>
     nextCommand u32
 
@@ -204,15 +205,17 @@ Adapter::Svga2::CMD_UPDATE u32 <- 1
         it.writeReg(Adapter::Svga2::REG_BPP, p_mode.val.bpp)
         it.writeReg(Adapter::Svga2::REG_ENABLE, 1)
 
-        // Map framebuffer memory
+        // Map framebuffer memory and setup double buffering
         fbStart u32 <- it.readReg(Adapter::Svga2::REG_FB_START)
         fbOffset u32 <- it.readReg(Adapter::Svga2::REG_FB_OFFSET)
         fbSize u32 <- it.readReg(Adapter::Svga2::REG_FB_SIZE)
 
         pageSize u32 <- p_mode.val.height * p_mode.val.pitch
 
-        it.a_frontBuffer <- Adapter::Svga2::FRAMEBUFFER_ADR
-        @Memory::PagingManager::instance.mapMemory(it.a_frontBuffer, (fbStart + fbOffset).a, pageSize)
+        it.a_backPageBuffer <- @BSys::memAlloc(pageSize)
+
+        it.a_frontPageBuffer <- Adapter::Svga2::FRAMEBUFFER_ADR
+        @Memory::PagingManager::instance.mapMemory(it.a_frontPageBuffer, (fbStart + fbOffset).a, pageSize)
 
         // Setup commands queue and map FIFO memory
         fifoStart u32 <- it.readReg(Adapter::Svga2::REG_FIFO_START)
@@ -254,7 +257,7 @@ Adapter::Svga2::CMD_UPDATE u32 <- 1
         @BSys::debugPrintSerial(@B::StringForU32(p_mode.val.height).string)
         @BSys::debugPrintSerial("@")
         @BSys::debugPrintSerial(@B::StringForU32(p_mode.val.bpp).string)
-        @BSys::debugPrintSerial("\n")
+        @BSys::debugPrintSerial(" SF_DB\n")
 
         ret p_surface
     ;
@@ -262,6 +265,8 @@ Adapter::Svga2::CMD_UPDATE u32 <- 1
     @ commit fun: p_mode ptr<blob<Mode>>
         // Wait for current commands to clear
         rep it.readReg(Adapter::Svga2::REG_BUSY) != 0:
+
+        @BSys::memCopy(it.a_backPageBuffer, it.a_frontPageBuffer, p_mode.val.pitch * p_mode.val.height)
 
         it.cmdWrite(Adapter::Svga2::CMD_UPDATE)
         it.cmdWrite(0)
@@ -291,7 +296,7 @@ Adapter::Svga2::CMD_UPDATE u32 <- 1
             pixel <- pixel | ((green & 0b1110_0000) >> 3)
             pixel <- pixel | ((blue & 0b1100_0000) >> 6)
 
-            p_pixel ptr<u8> <- {it.a_frontBuffer + offset}
+            p_pixel ptr<u8> <- {it.a_backPageBuffer + offset}
             p_pixel.val <- pixel
         // 16 bit color
         else if p_mode.val.bpp = 16
@@ -300,11 +305,11 @@ Adapter::Svga2::CMD_UPDATE u32 <- 1
             pixel <- pixel | (green.u16 >> 2) << 5
             pixel <- pixel | (blue.u16 >> 3) << 0
 
-            p_pixel ptr<u16> <- {it.a_frontBuffer + offset}
+            p_pixel ptr<u16> <- {it.a_backPageBuffer + offset}
             p_pixel.val <- pixel
         // 24/32 bit color
         else
-            p_pixel ptr<data<u8>> <- {it.a_frontBuffer + offset}
+            p_pixel ptr<data<u8>> <- {it.a_backPageBuffer + offset}
             p_pixel.val[2] <- red
             p_pixel.val[1] <- green
             p_pixel.val[0] <- blue

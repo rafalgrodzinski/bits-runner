@@ -145,6 +145,15 @@ compModes fun: modeA boxed<ptr<blob<Mode>>>, modeB boxed<ptr<blob<Mode>>> -> enu
                 p_metadata.val.bluePosition <- vesaModeInfo.bluePosition
 
                 it.modes.push(p_mode)
+
+                // Debug
+                @BSys::debugPrintSerial("[VIDEO] available mode: ")
+                @BSys::debugPrintSerial(@B::StringForU32(vesaModeInfo.width).string)
+                @BSys::debugPrintSerial("x")
+                @BSys::debugPrintSerial(@B::StringForU32(vesaModeInfo.height).string)
+                @BSys::debugPrintSerial("@")
+                @BSys::debugPrintSerial(@B::StringForU32(vesaModeInfo.bpp).string)
+                @BSys::debugPrintSerial("\n")
             ;
         ;
 
@@ -163,7 +172,7 @@ compModes fun: modeA boxed<ptr<blob<Mode>>>, modeB boxed<ptr<blob<Mode>>> -> enu
         p_metadata ptr<blob<Mode::Metadata::Vesa>> <- p_mode.val.a_metadata.ptr<blob<Mode::Metadata::Vesa>>
         @BiosService::Video::vesaSetMode(p_mode.val.id)
 
-        // Setup double buffering
+        // Map framebuffer memory and setup double buffering
         it.a_frontPageBuffer <- Adapter::Vesa::FRAMEBUFFER_ADR
         pageSize u32 <- p_mode.val.pitch * p_mode.val.height
 
