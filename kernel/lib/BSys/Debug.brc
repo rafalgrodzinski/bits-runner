@@ -30,6 +30,6 @@
 
 @ debugPrintSerial fun: characters data<u8, 64>
     rep i u32, characters[i] != 0 and i < 64, i <- i + 1
-        @Devices::Serial::instance.write(characters[i])
+        @Devices::Serial::instance.write(1, characters[i])
     ;
 ;
