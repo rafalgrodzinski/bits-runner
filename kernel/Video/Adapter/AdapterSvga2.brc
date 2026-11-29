@@ -211,7 +211,7 @@ Adapter::Svga2::CMD_UPDATE u32 <- 1
                 green u8 <- (i.u8 & 0b0001_1100) >> 2
                 blue u8 <- i.u8 & 0b0000_0011
 
-                // Convert each component into 0..255 range
+                // Convert each component into 0..255 range (8 bits)
                 red <- red * 36
                 green <- green * 36
                 blue <- blue * 85

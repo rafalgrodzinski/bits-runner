@@ -187,10 +187,15 @@ compModes fun: modeA boxed<ptr<blob<Mode>>>, modeB boxed<ptr<blob<Mode>>> -> enu
                 green u8 <- (i.u8 & 0b0001_1100) >> 2
                 blue u8 <- i.u8 & 0b0000_0011
 
-                // Convert each component into 0..63 range
-                palette[i * 4 + 0] <- blue * 21
-                palette[i * 4 + 1] <- green * 9
-                palette[i * 4 + 2] <- red * 9
+                // Convert each component into 0..63 range (6 bits)
+                red <- red * 9
+                green <- green * 9
+                blue <- blue * 21
+
+                // Update the palette
+                palette[i * 4 + 2] <- red
+                palette[i * 4 + 1] <- green
+                palette[i * 4 + 0] <- blue
             ;
 
             @BiosService::Video::vesaSetPalette(palette.adr)
@@ -248,37 +253,39 @@ compModes fun: modeA boxed<ptr<blob<Mode>>>, modeB boxed<ptr<blob<Mode>>> -> enu
 
         // 8 bit color (RGB332)
         if p_mode.val.bpp = 8
-            pPixel ptr<u8> <- {it.aBackPageBuffer + offset}
             pixel u8
             pixel <- pixel | (red & 0b1110_0000)
             pixel <- pixel | ((green & 0b1110_0000) >> 3)
             pixel <- pixel | ((blue & 0b1100_0000) >> 6)
-            pPixel.val <- pixel
+
+            p_pixel ptr<u8> <- {it.aBackPageBuffer + offset}
+            p_pixel.val <- pixel
         // 15/16 bit color
         else if p_mode.val.bpp = 15 or p_mode.val.bpp = 16
-            pPixel ptr<u16> <- {it.aBackPageBuffer + offset}
             pixel u16
             pixel <- pixel | (red.u16 >> (8 - p_metadata.val.redSize)) << p_metadata.val.redPosition
             pixel <- pixel | (green.u16 >> (8 - p_metadata.val.greenSize)) << p_metadata.val.greenPosition
             pixel <- pixel | (blue.u16 >> (8 - p_metadata.val.blueSize)) << p_metadata.val.bluePosition
-            pPixel.val <- pixel
+
+            p_pixel ptr<u16> <- {it.aBackPageBuffer + offset}
+            p_pixel.val <- pixel
         // 24/32 bit color
         else
-            pPixel ptr<data<u8>> <- {it.aBackPageBuffer + offset}
             pixel u32
             pixel <- pixel | ((red.u32 >> (8 - p_metadata.val.redSize)) << p_metadata.val.redPosition)
             pixel <- pixel | ((green.u32 >> (8 - p_metadata.val.greenSize)) << p_metadata.val.greenPosition)
             pixel <- pixel | ((blue.u32 >> (8 - p_metadata.val.blueSize)) << p_metadata.val.bluePosition)
 
-            pPixel.val[0] <- ((pixel >> 0) & 0xff).u8
-            pPixel.val[1] <- ((pixel >> 8) & 0xff).u8
-            pPixel.val[2] <- ((pixel >> 16) & 0xff).u8
-            if (p_mode.val.bpp = 32): pPixel.val[3] <- ((pixel >> 24) & 0xff).u8
+            p_pixel ptr<data<u8>> <- {it.aBackPageBuffer + offset}
+            p_pixel.val[0] <- ((pixel >> 0) & 0xff).u8
+            p_pixel.val[1] <- ((pixel >> 8) & 0xff).u8
+            p_pixel.val[2] <- ((pixel >> 16) & 0xff).u8
+            if (p_mode.val.bpp = 32): p_pixel.val[3] <- ((pixel >> 24) & 0xff).u8
         ;
     ;
 ;
 
-AdapterVesa::setDisplayStartRaw raw<"m, m, ~{eax}, ~{ebx}, ~{ecx}, ~{edx}, ~{esi}, ~{edi}, ~{memory}">: aFunctionsTable a, displayOffset u32
+AdapterVesa::setDisplayStartRaw raw<"m, m, ~{eax}, ~{ebx}, ~{ecx}, ~{edx}, ~{esi}, ~{edi}, ~{memory}">: a_functionsTable a, displayOffset u32
     mov esi, $0
     mov ax, [esi + 2]
     movzx eax, ax
