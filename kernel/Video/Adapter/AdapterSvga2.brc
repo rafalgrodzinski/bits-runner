@@ -34,6 +34,7 @@ Adapter::Svga2::REG_HEIGHT u16 <- 0x03
 Adapter::Svga2::REG_MAX_WIDTH u16 <- 0x04
 Adapter::Svga2::REG_MAX_HEIGHT u16 <- 0x05
 Adapter::Svga2::REG_BPP u16 <- 0x07
+Adapter::Svga2::REG_HOST_BPP u16 <- 0x1c
 Adapter::Svga2::REG_PITCH u16 <- 0x0c
 Adapter::Svga2::REG_PITCHLOCK u16 <- 0x20
 
@@ -46,6 +47,9 @@ Adapter::Svga2::REG_FIFO_SIZE u16 <- 0x13
 
 Adapter::Svga2::REG_SYNC u16 <- 0x15
 Adapter::Svga2::REG_BUSY u16 <- 0x16
+
+// Capabilities
+Adapter::Svga2::CAP_8BIT_EMULATION u32 <- 0x0000_0100
 
 // MARK: Command Register Offsets
 Adapter::Svga2::CMD_REG_IDX_MIN u32 <- 0
@@ -64,6 +68,7 @@ Adapter::Svga2::CMD_UPDATE u32 <- 1
     nextCommand u32
 
     specsVersion u32
+    caps u32
     portBase u16
 
     @ init fun: p_pciDevice ptr<blob<@Pci::Device>> -> bool
@@ -92,6 +97,9 @@ Adapter::Svga2::CMD_UPDATE u32 <- 1
 
         if it.specsVersion != Adapter::Svga2::SPECS_VER_2 and it.specsVersion != Adapter::Svga2::SPECS_VER_1 and it.specsVersion != Adapter::Svga2::SPECS_VER_0: ret false
 
+        // get the capabilities
+        it.caps <- it.readReg(Adapter::Svga2::REG_CAPS)
+
         ret true
     ;
 
@@ -102,6 +110,11 @@ Adapter::Svga2::CMD_UPDATE u32 <- 1
         maxWidth u32 <- it.readReg(Adapter::Svga2::REG_MAX_WIDTH)
         maxHeight u32 <- it.readReg(Adapter::Svga2::REG_MAX_HEIGHT)
 
+        // Can we have color depth differ from the host?
+        hostBpp u32 <- it.readReg(Adapter::Svga2::REG_HOST_BPP)
+        isHostBppRequired bool <- not it.caps &? Adapter::Svga2::CAP_8BIT_EMULATION
+
+        // Try getting 1024x768, 800x600, and 640x480 for 32bit, 16bit, and 8bit color depth
         rep resI u32, resI < 3, resI <- resI + 1
             rep depthI u32, depthI < 3, depthI <- depthI + 1
                 width u32
@@ -127,26 +140,26 @@ Adapter::Svga2::CMD_UPDATE u32 <- 1
                     bpp <- 8
                 ;
 
-                it.writeReg(Adapter::Svga2::REG_WIDTH, width)
-                it.writeReg(Adapter::Svga2::REG_HEIGHT, height)
-                it.writeReg(Adapter::Svga2::REG_BPP, bpp)
-
-                readBpp u32 <- it.readReg(Adapter::Svga2::REG_BPP)
-                pitch u32 <- width * readBpp / 8
-
-                if width <= maxWidth and height <= maxHeight and bpp = readBpp
-                    it.modes.push(Mode(index, width, height, bpp, pitch, 0))
+                if width <= maxWidth and height <= maxHeight and (not isHostBppRequired or bpp = hostBpp)
+                    it.modes.push(
+                        Mode(
+                            index,
+                            width,
+                            height,
+                            bpp,
+                            width * bpp / 8,
+                            0
+                        )
+                    )
                     index <- index + 1
 
                     // Debug
-                    @BSys::debugPrintSerial("[VIDEO] available: ")
+                    @BSys::debugPrintSerial("[VIDEO] available mode: ")
                     @BSys::debugPrintSerial(@B::StringForU32(width).string)
                     @BSys::debugPrintSerial("x")
                     @BSys::debugPrintSerial(@B::StringForU32(height).string)
                     @BSys::debugPrintSerial("@")
                     @BSys::debugPrintSerial(@B::StringForU32(bpp).string)
-                    @BSys::debugPrintSerial(", pitch: ")
-                    @BSys::debugPrintSerial(@B::StringForU32(pitch).string)
                     @BSys::debugPrintSerial("\n")
                 ;
             ;
@@ -160,21 +173,10 @@ Adapter::Svga2::CMD_UPDATE u32 <- 1
         p_surface ptr<blob<Surface>> <- Surface({it.ptr}, p_mode)
 
         it.writeReg(Adapter::Svga2::REG_ENABLE, 0)
-        it.writeReg(Adapter::Svga2::REG_PITCHLOCK, p_mode.val.pitch)
         it.writeReg(Adapter::Svga2::REG_WIDTH, p_mode.val.width)
         it.writeReg(Adapter::Svga2::REG_HEIGHT, p_mode.val.height)
         it.writeReg(Adapter::Svga2::REG_BPP, p_mode.val.bpp)
         it.writeReg(Adapter::Svga2::REG_ENABLE, 1)
-
-                    @BSys::debugPrintSerial("[VIDEO] scanned: ")
-                    @BSys::debugPrintSerial(@B::StringForU32(it.readReg(Adapter::Svga2::REG_WIDTH)).string)
-                    @BSys::debugPrintSerial("x")
-                    @BSys::debugPrintSerial(@B::StringForU32(it.readReg(Adapter::Svga2::REG_HEIGHT)).string)
-                    @BSys::debugPrintSerial("@")
-                    @BSys::debugPrintSerial(@B::StringForU32(it.readReg(Adapter::Svga2::REG_BPP)).string)
-                    @BSys::debugPrintSerial(", pitch: ")
-                    @BSys::debugPrintSerial(@B::StringForU32(it.readReg(Adapter::Svga2::REG_PITCH)).string)
-                    @BSys::debugPrintSerial("\n")
 
         // Map framebuffer memory
         fbStart u32 <- it.readReg(Adapter::Svga2::REG_FB_START)
@@ -201,7 +203,7 @@ Adapter::Svga2::CMD_UPDATE u32 <- 1
         it.writeReg(Adapter::Svga2::REG_CONFIG_DONE, 1)
 
         // Debug
-        @BSys::debugPrintSerial("[VIDEO] mode: ")
+        @BSys::debugPrintSerial("[VIDEO] set mode: ")
         @BSys::debugPrintSerial(@B::StringForU32(p_mode.val.width).string)
         @BSys::debugPrintSerial("x")
         @BSys::debugPrintSerial(@B::StringForU32(p_mode.val.height).string)
@@ -219,7 +221,7 @@ Adapter::Svga2::CMD_UPDATE u32 <- 1
     ;
 
     @ commit fun: p_mode ptr<blob<Mode>>
-        it.writeReg(Adapter::Svga2::REG_SYNC, 1)
+        // Wait for current commands to clear
         rep it.readReg(Adapter::Svga2::REG_BUSY) != 0:
 
         it.cmdWrite(Adapter::Svga2::CMD_UPDATE)
@@ -228,6 +230,8 @@ Adapter::Svga2::CMD_UPDATE u32 <- 1
         it.cmdWrite(p_mode.val.width)
         it.cmdWrite(p_mode.val.height)
         it.cmdCommit()
+
+        it.writeReg(Adapter::Svga2::REG_SYNC, 1)
     ;
 
     @ clear fun: p_mode ptr<blob<Mode>>, red u8, green u8, blue u8

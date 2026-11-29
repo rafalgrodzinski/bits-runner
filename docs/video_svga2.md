@@ -53,9 +53,11 @@ To execute commands:
 0x02 SVGA_REG_ID # Used to negotiate specification ID
 0x01 SVGA_REG_ENABLE # Set to 1 once configuration is done to enter graphical mode
 
-0x02 SVGA_REG_WIDTH # Read/write current screen width
-0x03 SVGA_REG_WIDTH # Read/write current screen height
-0x07 SVGA_REG_BPP # Read/write current bits per pixel
+0x02 SVGA_REG_WIDTH # Read/write guest screen width
+0x03 SVGA_REG_WIDTH # Read/write guest screen height
+0x04 SVGA_REG_MAX_WIDTH # Maximum screen width of guest
+0x05 SVGA_REG_MAX_HEIGHT # Maximum screen height of guest
+0x07 SVGA_REG_BPP # Read/write guest color depth
 0x0c SVGA_REG_BYTES_PER_LINE # Pitch in bytes of each line (since there may be additional padding)
 
 0x0d SVGA_REG_FB_START # Address of the framebuffer
@@ -68,6 +70,13 @@ To execute commands:
 0x14 SVGA_REG_CONFIG_DONE # Set to 1 to once FIFO is configured
 0x15 SVGA_REG_SYNC # Set to 1 to flush FIFO commands
 0x16 SVGA_REG_BUSY # 1 Indicates that commands are being processed
+
+0x1c SVGA_REG_HOST_BPP # Host color depth
+```
+
+### Capabilities
+```sh
+0x0000_0100 SVGA_CAP_8BIT_EMULATION # Set if guest can use color depths different from the host
 ```
 
 ### Commands
@@ -81,3 +90,4 @@ List of available commands with arguments
 - "VMWare SVGA-II" Basic description of how to initialize and basic registers, but not too much besides:
 [https://wiki.osdev.org/VMWare_SVGA-II](https://wiki.osdev.org/VMWare_SVGA-II)
 - "vmware-svga" Clone of the developer kit, has more detailed desciprtion and example code: [https://github.com/prepare/vmware-svga](https://github.com/prepare/vmware-svga)
+- "svga_reg.h" Header file that contains all the definitions and some descriptions for different registers, caps, etc [https://github.com/prepare/vmware-svga/blob/master/lib/vmware/svga_reg.h](https://github.com/prepare/vmware-svga/blob/master/lib/vmware/svga_reg.h)
