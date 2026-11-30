@@ -1,0 +1,12 @@
+@module Syscall
+
+Process::YIELD u32 <- 0x200
+Process::SLEEP u32 <- 0x201
+
+@ Process::yield fun
+    syscallRaw(Process::YIELD, 0, 0, 0, 0, 0)
+;
+
+@ Process::sleep fun: milliseconds u32
+    syscallRaw(Process::SLEEP, milliseconds, 0, 0, 0, 0)
+;

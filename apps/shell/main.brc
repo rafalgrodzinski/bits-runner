@@ -8,8 +8,9 @@
     input blob<@B::String> <- @B::String("")
     cmd blob<@B::String> <- @B::String("")
     arg blob<@B::String> <- @B::String("")
+    isFinished bool
 
-    rep
+    rep not isFinished
         @B::String("> ").printColor(@B::String::FOREGROUND_GREEN | @B::String::ATTRIB_BRIGHT)
 
         rep character != '\n'
@@ -56,6 +57,8 @@
             cmd_play()
         else if cmd.isEqual(@B::String("help"))
             cmd_help()
+        else if cmd.isEqual(@B::String("exit"))
+            isFinished <- true
         // Debug
         else if cmd.isEqual(@B::String("dcpu"))
             @Syscall::Debug::dumpCpuState()
