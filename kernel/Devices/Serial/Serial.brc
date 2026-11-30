@@ -54,8 +54,8 @@ Serial::OFF_LSR u16 <- 5 // Line Status Register
 
         lcr u8 <- @BSys::in8(portBase + Serial::OFF_LCR)
         @BSys::out8(portBase + Serial::OFF_LCR, lcr | 0x80) // Set DLAB
-        @BSys::out8(portBase + Serial::OFF_DATA_DLL, (divisor >> 8).u8)
-        @BSys::out8(portBase + Serial::OFF_IER_DLH, (divisor & 0xff).u8)
+        @BSys::out8(portBase + Serial::OFF_DATA_DLL, (divisor & 0xff).u8)
+        @BSys::out8(portBase + Serial::OFF_IER_DLH, (divisor >> 8).u8)
         @BSys::out8(portBase + Serial::OFF_LCR, lcr & 0x7f) // Clear DLAB
     ;
 ;
