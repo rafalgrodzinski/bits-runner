@@ -16,7 +16,7 @@ ascii u32
 mouseState blob<@Syscall::MouseState>
 
 setMode fun: mode u32
-    /*if mode = 0
+    if mode = 0
         width <- mode0.width
         height <- mode0.height
         resourceId <- @Syscall::System::grabResource(@Syscall::System::ResourceCategory::VIDEO_GET_SURFACE, mode0.id, 0)
@@ -24,7 +24,7 @@ setMode fun: mode u32
         width <- mode1.width
         height <- mode1.height
         resourceId <- @Syscall::System::grabResource(@Syscall::System::ResourceCategory::VIDEO_GET_SURFACE, mode1.id, 0)
-    ;*/
+    ;
 ;
 
 readKeyboard fun

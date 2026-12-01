@@ -3,6 +3,7 @@
 @import B
 @import BSys
 @import Devices
+@import Storage
 
 Tss blob
     @ unused0 u32
@@ -63,12 +64,11 @@ Dispatcher::tss blob<Tss>
         @BSys::debugPrintSerial(@B::StringForU32(it.createdProcessesCount).string)
         @BSys::debugPrintSerial("\n")
 
-        p_currentProcess ptr<blob<Process>> <- if it.currentProcessIndex < it.processes.count: it.processes.at(it.currentProcessIndex).ptr<blob<Process>> else: {0}
         p_process ptr<blob<Process>> <- Process(
             it.createdProcessesCount,
             imageSourceAddress,
             imageSize,
-            p_currentProcess,
+            it.getCurrentProcess(),
             it.processes.count = 0
         )
         it.createdProcessesCount <- it.createdProcessesCount + 1
@@ -76,6 +76,24 @@ Dispatcher::tss blob<Tss>
         it.processes.push(p_process)
 
         @BSys::enableInterrupts()
+    ;
+
+    @ createProcessFromFsNode fun: p_fsNode ptr<blob<@Storage::Entry>>
+        if p_fsNode.vadr = 0: ret
+
+        // First allocate buffer for app image
+        a_fileBuffer a <- @BSys::memAlloc(p_fsNode.val.fileSize)
+        if a_fileBuffer = 0: ret
+
+        // Try loading the image
+        if p_fsNode.val.read(0, p_fsNode.val.fileSize, a_fileBuffer) != p_fsNode.val.fileSize
+            @BSys::memFree(a_fileBuffer)
+            ret
+        ;
+
+        // And create the process
+        it.createProcess(a_fileBuffer, p_fsNode.val.fileSize)
+        @BSys::memFree(a_fileBuffer)
     ;
 
     runNextProcess fun

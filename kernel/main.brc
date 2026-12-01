@@ -5,7 +5,6 @@
 @import BiosService
 @import Dispatch
 @import Storage
-@import BSys
 @import Interrupt
 @import Devices
 @import Video
@@ -36,19 +35,10 @@
     @Video::instance.init()
     @B::String("All ready, welcome to Bits Runner!\n").printlnColor(@B::String::FOREGROUND_GREEN)
 
-    // Load apps
-    pEntry ptr<blob<@Storage::Entry>>
-    aFileBuffer a
-
-    // Load shell
-    pEntry <- @Storage::instance.bootFilesystem.getEntry(@B::String("/APPS/SHELL.BIN"))
-    //pEntry <- @Storage::instance.bootFilesystem.getEntry(@B::String("/APPS/VDEMO.BIN"))
-    //pEntry <- @Storage::instance.bootFilesystem.getEntry(@B::String("/APPS/FIRE.BIN"))
-    aFileBuffer <- @BSys::memAlloc(pEntry.val.fileSize)
-    pEntry.val.read(0, pEntry.val.fileSize, aFileBuffer)
-    @Dispatch::Dispatcher::instance.createProcess(aFileBuffer, pEntry.val.fileSize)
-    @BSys::memFree(aFileBuffer)
-    @BSys::memFree(pEntry.vadr)
+    // Start shell
+    @Dispatch::Dispatcher::instance.createProcessFromFsNode(
+        @Storage::instance.bootFilesystem.getEntry(@B::String("/APPS/SHELL.BIN"))
+    )
 
     @Dispatch::Dispatcher::instance.start()
 ;
