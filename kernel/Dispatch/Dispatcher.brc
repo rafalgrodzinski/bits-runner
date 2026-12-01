@@ -52,6 +52,7 @@ Dispatcher::tss blob<Tss>
 
     @ start fun
         @Devices::Timer::Pit::instance.callback0 <- {Dispatcher::timerCallback.adr}
+        //it.runNextProcess()
         rep: @BSys::halt()
     ;
 
@@ -72,7 +73,9 @@ Dispatcher::tss blob<Tss>
     ;
 
     runNextProcess fun
-        if it.processes.count = 0: ret
+        /*if it.processes.count = 0
+            rep: @BSys::halt()
+        ;*/
 
         shouldRun bool <- false
         nextProcessIndex u32 <- it.currentProcessIndex + 1 // start from the next process
@@ -139,6 +142,34 @@ Dispatcher::tss blob<Tss>
     @ getCurrentProcess fun -> ptr<blob<Process>>
         if it.currentProcessIndex > it.processes.count: ret {0}
         ret it.processes.at(it.currentProcessIndex).ptr<blob<Process>>
+    ;
+
+    @ getProcess fun: id u32 -> ptr<blob<Process>>
+        rep i u32, i < it.processes.count, i <- i + 1
+            p_process ptr<blob<Process>> <- it.processes.at(i).ptr<blob<Process>>
+            if p_process.val.id = id: ret p_process
+        ;
+        ret {0}
+    ;
+
+    @ killProcess fun: id u32
+        @BSys::debugPrintSerial("[PROCESS] Killing process: ")
+        @BSys::debugPrintSerial(@B::StringForU32(id).string)
+        @BSys::debugPrintSerial("\n")
+
+        rep i u32, i < it.processes.count, i <- i + 1
+            p_process ptr<blob<Process>> <- it.processes.at(i).ptr<blob<Process>>
+            if p_process.val.id = id
+                @BSys::debugPrintSerial("found\n")
+                @BSys::debugPrintSerial(@B::StringForU32(it.processes.count).string)
+                @BSys::debugPrintSerial("\n")
+                it.processes.removeAt(i)
+                @BSys::debugPrintSerial(@B::StringForU32(it.processes.count).string)
+                @BSys::debugPrintSerial("\n")
+                it.runNextProcess()
+                ret
+            ;
+        ;
     ;
 ;
 

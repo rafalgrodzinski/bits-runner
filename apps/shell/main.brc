@@ -76,6 +76,9 @@
         character <- '\0'
         input.clear()
     ;
+
+    id u32 <- @Syscall::Process::getId()
+    @Syscall::Process::kill(id)
 ;
 
 // MARK: System

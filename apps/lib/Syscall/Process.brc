@@ -2,6 +2,8 @@
 
 Process::YIELD u32 <- 0x200
 Process::SLEEP u32 <- 0x201
+Process::GET_ID u32 <- 0x202
+Process::KILL u32 <- 0x203
 
 @ Process::yield fun
     syscallRaw(Process::YIELD, 0, 0, 0, 0, 0)
@@ -9,4 +11,12 @@ Process::SLEEP u32 <- 0x201
 
 @ Process::sleep fun: milliseconds u32
     syscallRaw(Process::SLEEP, milliseconds, 0, 0, 0, 0)
+;
+
+@ Process::getId fun -> u32
+    ret syscallRaw(Process::GET_ID, 0, 0, 0, 0, 0)
+;
+
+@ Process::kill fun: id u32
+    syscallRaw(Process::KILL, id, 0, 0, 0, 0)
 ;

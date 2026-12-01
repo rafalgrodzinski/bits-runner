@@ -1,0 +1,12 @@
+@import B
+@import Syscall
+
+@ start fun
+    num u32
+    rep
+        @B::StringForU32(num).print()
+        @B::String(" ").print()
+        num <- num + 1
+        @Syscall::Process::sleep(1000)
+    ;
+;

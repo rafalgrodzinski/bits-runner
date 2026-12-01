@@ -54,6 +54,13 @@ check "Failed to build fire"
 
 echo
 
+# dummy
+echo "🛠️ Building dummy..."
+./apps/dummy/build.sh
+check "Failed to build dummy"
+
+echo
+
 # Create floppy image
 echo "🛠️ Building FDD image..."
 # Generate empty image file
@@ -79,6 +86,7 @@ cp shell.bin "${FDD_MOUNT_POINT}/apps/" &&
 cp vdemo.bin "${FDD_MOUNT_POINT}/apps/" &&
 cp apps/vdemo/kumako.bmp "${FDD_MOUNT_POINT}/apps/" &&
 cp fire.bin "${FDD_MOUNT_POINT}/apps/" &&
+cp dummy.bin "${FDD_MOUNT_POINT}/apps/" &&
 cp LICENSE "${FDD_MOUNT_POINT}/LIC.TXT" &&
 
 hdiutil eject "${FDD_MOUNT_POINT}"
@@ -118,6 +126,7 @@ cp shell.bin "${HDD_MOUNT_POINT}/apps/" &&
 cp vdemo.bin "${HDD_MOUNT_POINT}/apps/" &&
 cp apps/vdemo/kumako.bmp "${HDD_MOUNT_POINT}/apps/" &&
 cp fire.bin "${HDD_MOUNT_POINT}/apps/" &&
+cp dummy.bin "${HDD_MOUNT_POINT}/apps/" &&
 cp LICENSE "${HDD_MOUNT_POINT}/LIC.TXT" &&
 
 hdiutil eject "${DISK_HDD}" &&
@@ -134,6 +143,7 @@ cp shell.bin "${HDD_MOUNT_POINT}/apps/" &&
 cp vdemo.bin "${HDD_MOUNT_POINT}/apps/" &&
 cp apps/vdemo/kumako.bmp "${HDD_MOUNT_POINT}/apps/" &&
 cp fire.bin "${HDD_MOUNT_POINT}/apps/" &&
+cp dummy.bin "${HDD_MOUNT_POINT}/apps/" &&
 cp LICENSE "${HDD_MOUNT_POINT}/LIC.TXT" &&
 
 hdiutil eject "${DISK_HDD}" &&

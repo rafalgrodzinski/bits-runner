@@ -8,6 +8,7 @@ Process::STATE_RUNNING u32 <- 1
 Process::State::SLEEPING u32 <- 2
 
 resId u32
+processId u32
 
 @ Resource blob
     @ id u32
@@ -29,6 +30,7 @@ resId u32
     @ state u32
 
     // resources
+    @ id u32
     resources blob<@B::Array, ptr<blob<Resource>>>
     @ sleepTimeout u32
 
@@ -152,6 +154,9 @@ resId u32
         pProcess.val.pageTablesDirectory[1022] <- pProcess.val.pageTablesDirectory[1021]
         pProcess.val.pageTablesDirectory[1021] <- 0
     ;
+
+    pProcess.val.id <- processId
+    processId <- processId + 1
 
     ret pProcess
 ;
