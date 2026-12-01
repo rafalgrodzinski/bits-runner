@@ -12,7 +12,7 @@ Tss blob
 ;
 
 KERNEL_ADR u32 <- 0x8000_0000 // @ 2GiB
-KERNEL_STACK_END_ADR u32 <- 0x1_0000_0000 - 0x40_0000 // @ 4GiB - 4MiB (for pages directory self reference)
+KERNEL_STACK_END_ADR u32 <- 0xffff_ffff - 0x40_0000 + 1 // @ 4GiB - 4MiB (for pages directory self reference)
 KERNEL_STACK_SIZE u32 <- 256 * 1024 // 256KiB 4_0000
 
 USER_ADR u32 <- 0x40_0000 // @ 4 MiB
@@ -31,6 +31,7 @@ Dispatcher::tss blob<Tss>
 @ Dispatcher blob
     currentProcessIndex u32
     processes blob<@B::Array, ptr<blob<Process>>>
+    createdProcessesCount u32
 
     @ init fun: aGdtTss a
         it.currentProcessIndex <- 0xffff
@@ -52,30 +53,35 @@ Dispatcher::tss blob<Tss>
 
     @ start fun
         @Devices::Timer::Pit::instance.callback0 <- {Dispatcher::timerCallback.adr}
-        //it.runNextProcess()
-        rep: @BSys::halt()
+        it.runNextProcess()
     ;
 
     @ createProcess fun: imageSourceAddress a, imageSize u32
         @BSys::disableInterrupts()
 
-        pCurrentProcess ptr<blob<Process>> <- if it.currentProcessIndex < it.processes.count: it.processes.at(it.currentProcessIndex).ptr<blob<Process>> else: {0}
-        pProcess ptr<blob<Process>> <- Process::new(
+        @BSys::debugPrintSerial("[PROCESS] Creating: ")
+        @BSys::debugPrintSerial(@B::StringForU32(it.createdProcessesCount).string)
+        @BSys::debugPrintSerial("\n")
+
+        p_currentProcess ptr<blob<Process>> <- if it.currentProcessIndex < it.processes.count: it.processes.at(it.currentProcessIndex).ptr<blob<Process>> else: {0}
+        p_process ptr<blob<Process>> <- Process(
+            it.createdProcessesCount,
             imageSourceAddress,
             imageSize,
-            pCurrentProcess,
+            p_currentProcess,
             it.processes.count = 0
         )
+        it.createdProcessesCount <- it.createdProcessesCount + 1
 
-        it.processes.push(pProcess)
+        it.processes.push(p_process)
 
         @BSys::enableInterrupts()
     ;
 
     runNextProcess fun
-        /*if it.processes.count = 0
+        if it.processes.count = 0
             rep: @BSys::halt()
-        ;*/
+        ;
 
         shouldRun bool <- false
         nextProcessIndex u32 <- it.currentProcessIndex + 1 // start from the next process
@@ -95,7 +101,7 @@ Dispatcher::tss blob<Tss>
             else: shouldRun <- true
 
             // We checked all the processes, so let's wait for a tick
-            if nextProcessIndex = it.currentProcessIndex and not shouldRun
+            if (nextProcessIndex = it.currentProcessIndex or it.currentProcessIndex >= it.processes.count) and not shouldRun
                 @BSys::enableInterrupts()                
                 @BSys::halt()
             ;
@@ -111,13 +117,16 @@ Dispatcher::tss blob<Tss>
         oldProcessIndex u32 <- it.currentProcessIndex
         it.currentProcessIndex <- nextProcessIndex
 
+        if oldProcessIndex < it.processes.count
+            it.processes.at(oldProcessIndex).ptr<blob<Process>>.val.esp0 <- @BSys::getEsp()
+        ;
+
         // Run the next process
         if pNextProcess.val.state = Process::STATE_NOT_STARTED
             pNextProcess.val.state <- Process::STATE_RUNNING
             Dispatcher::tss.esp0 <- pNextProcess.val.esp0
             Process::startRaw(pNextProcess.val.esp, pNextProcess.val.cr3, GDT_USER_DATA)
         else
-            it.processes.at(oldProcessIndex).ptr<blob<Process>>.val.esp0 <- @BSys::getEsp()
             pNextProcess.val.state <- Process::STATE_RUNNING
             Process::resumeRaw(pNextProcess.val.esp0, pNextProcess.val.cr3)
         ;
@@ -132,9 +141,9 @@ Dispatcher::tss blob<Tss>
     ;
 
     @ sleep fun: milliseconds u32
-        pProcess ptr<blob<Process>> <- it.processes.at(it.currentProcessIndex).ptr<blob<Process>>
-        pProcess.val.sleepTimeout <- @Devices::Timer::Pit::instance.timestamp + milliseconds
-        pProcess.val.state <- Process::State::SLEEPING
+        p_process ptr<blob<Process>> <- it.processes.at(it.currentProcessIndex).ptr<blob<Process>>
+        p_process.val.sleepTimeout <- @Devices::Timer::Pit::instance.timestamp + milliseconds
+        p_process.val.state <- Process::State::SLEEPING
 
         it.runNextProcess()
     ;
@@ -153,19 +162,15 @@ Dispatcher::tss blob<Tss>
     ;
 
     @ killProcess fun: id u32
-        @BSys::debugPrintSerial("[PROCESS] Killing process: ")
+        @BSys::debugPrintSerial("[PROCESS] Killing: ")
         @BSys::debugPrintSerial(@B::StringForU32(id).string)
         @BSys::debugPrintSerial("\n")
 
         rep i u32, i < it.processes.count, i <- i + 1
             p_process ptr<blob<Process>> <- it.processes.at(i).ptr<blob<Process>>
             if p_process.val.id = id
-                @BSys::debugPrintSerial("found\n")
-                @BSys::debugPrintSerial(@B::StringForU32(it.processes.count).string)
-                @BSys::debugPrintSerial("\n")
                 it.processes.removeAt(i)
-                @BSys::debugPrintSerial(@B::StringForU32(it.processes.count).string)
-                @BSys::debugPrintSerial("\n")
+                it.currentProcessIndex <- 0xffff
                 it.runNextProcess()
                 ret
             ;
