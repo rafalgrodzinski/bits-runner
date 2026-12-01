@@ -15,6 +15,8 @@ demoMode u32 <- 0
 ascii u32
 mouseState blob<@Syscall::MouseState>
 
+isFinished bool
+
 setMode fun: mode u32
     if mode = 0
         width <- mode0.width
@@ -33,6 +35,9 @@ readKeyboard fun
         demoMode <- if demoMode = 0: DEMOS_COUNT - 1 else: demoMode - 1
     else if ascii = 'x'
         demoMode <- if demoMode < DEMOS_COUNT - 1: demoMode + 1 else: 0
+    else if ascii = 'q'
+        demoMode <- 0xff
+        isFinished <- true
     ;
 ;
 
@@ -59,7 +64,7 @@ readMouse fun
         ;
     ;
 
-    rep
+    rep not isFinished
              if demoMode = 0: demo_0()
         else if demoMode = 1: demo_1()
         else if demoMode = 2: demo_2()
@@ -68,6 +73,9 @@ readMouse fun
         else if demoMode = 5: demo_5()
         else if demoMode = 6: demo_6()
     ;
+
+    id u32 <- @Syscall::Process::getId()
+    @Syscall::Process::kill(id)
 ;
 
 demo_0 fun

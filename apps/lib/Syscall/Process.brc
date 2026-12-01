@@ -4,6 +4,7 @@ Process::YIELD u32 <- 0x200
 Process::SLEEP u32 <- 0x201
 Process::GET_ID u32 <- 0x202
 Process::KILL u32 <- 0x203
+Process::EXEC u32 <- 0x204
 
 @ Process::yield fun
     syscallRaw(Process::YIELD, 0, 0, 0, 0, 0)
@@ -19,4 +20,8 @@ Process::KILL u32 <- 0x203
 
 @ Process::kill fun: id u32
     syscallRaw(Process::KILL, id, 0, 0, 0, 0)
+;
+
+@ Process::exec fun: path blob<@B::String>
+    syscallRaw(Process::EXEC, path.adr.u32, 0, 0, 0, 0)
 ;

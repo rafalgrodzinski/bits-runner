@@ -40,6 +40,8 @@
             cmd_time()
         else if cmd.isEqual(@B::String("lspci"))
             cmd_lspci()
+        else if cmd.isEqual(@B::String("exec"))
+            cmd_exec(arg)
         // Mem
         else if cmd.isEqual(@B::String("mem"))
             cmd_mem()
@@ -119,6 +121,10 @@ cmd_lspci fun
 
         @B::String::println()
     ;
+;
+
+cmd_exec fun: path blob<@B::String>
+    @Syscall::Process::exec(path)
 ;
 
 // MARK: Memory

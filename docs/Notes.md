@@ -5,3 +5,4 @@ Development relase of the Bits Runner OS created with the Bits Runner Code langu
 Changelist for [VERSION](https://github.com/rafalgrodzinski/bits-runner/pull/75):
 - Fixed process switch
 - Killing a process
+- Executing app from a file
