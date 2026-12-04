@@ -174,12 +174,12 @@ DriverPs2::instance blob<DriverPs2>
         // Configure controller
         status u8 <- DriverPs2::sendControllerCommandWithResponse(0x20)
 
-        status <- status | 0b0000_0001 // enable IRQ 1
-        status <- status & 0b1110_1111 // enable primary port clock
-        status <- status | 0b0100_0000 // enable primary port translation
+        status.bit[0] <- true // enable IRQ 1
+        status.bit[4] <- false // enable primary port clock
+        status.bit[6] <- true // enable primary port translation
 
-        status <- status | 0b0000_0010 // enable IRQ 12
-        status <- status & 0b1101_1111 // enable secondary port clock
+        status.bit[1] <- true // enable IRQ 12
+        status.bit[5] <- false // enable secondary port clock
 
         DriverPs2::sendControllerData(0x60, status)
 
@@ -255,7 +255,7 @@ DriverPs2::instance blob<DriverPs2>
     ;
 
     handleInterrupt fun
-        rep status u8 <- @BSys::in8(DriverPs2::CMD_PORT), status &? 0b0000_0001, status <- @BSys::in8(DriverPs2::CMD_PORT)
+        rep status u8 <- @BSys::in8(DriverPs2::CMD_PORT), status.bit[0], status <- @BSys::in8(DriverPs2::CMD_PORT)
             // parity or time-out error ?
             if status &? 0b1100_0000
                 DriverPs2::flushBuffer()
@@ -263,7 +263,7 @@ DriverPs2::instance blob<DriverPs2>
             ;
 
             // Data from secondary port?
-            if (status &? 0b0010_0000)
+            if (status.bit[5])
                 it.handleMouseInterrupt()
             // Data from primary port
             else
@@ -307,14 +307,14 @@ DriverPs2::instance blob<DriverPs2>
         it.currentMouseStatusIndex <- 0
 
         // get standard pressed buttons
-        it.mouseIsPressedStates[0] <- it.mouseStatus[0] &? 0b0000_0001
-        it.mouseIsPressedStates[1] <- it.mouseStatus[0] &? 0b0000_0010
-        it.mouseIsPressedStates[2] <- it.mouseStatus[0] &? 0b0000_0100
+        it.mouseIsPressedStates[0] <- it.mouseStatus[0].bit[0]
+        it.mouseIsPressedStates[1] <- it.mouseStatus[0].bit[1]
+        it.mouseIsPressedStates[2] <- it.mouseStatus[0].bit[2]
 
         // get extended pressed buttons
         if it.mouseMode = DriverPs2::MOUSE_MODE_5_BUTTON
-            it.mouseIsPressedStates[3] <- it.mouseStatus[3] &? 0b0001_0000
-            it.mouseIsPressedStates[4] <- it.mouseStatus[3] &? 0b0010_0000
+            it.mouseIsPressedStates[3] <- it.mouseStatus[3].bit[4]
+            it.mouseIsPressedStates[4] <- it.mouseStatus[3].bit[5]
         ;
 
         // decode X delta
@@ -332,12 +332,12 @@ DriverPs2::instance blob<DriverPs2>
         // decode scroll wheel delta
         if it.mouseMode = DriverPs2::MOUSE_MODE_SCROLL_WHEEL
             it.mouseOffsets[2] <- it.mouseStatus[3] & 0b0111_1111
-            if it.mouseStatus[3] &? 0b1000_0000
+            if it.mouseStatus[3].bit[7]
                 it.mouseOffsets[2] <- it.mouseOffsets[2] | 0xffff_ff80
             ;
         else if it.mouseMode = DriverPs2::MOUSE_MODE_5_BUTTON
             it.mouseOffsets[2] <- it.mouseStatus[3] & 0b0000_0111
-            if it.mouseStatus[3] &? 0b0000_1000
+            if it.mouseStatus[3].bit[3]
                 it.mouseOffsets[2] <- it.mouseOffsets[2] | 0xffff_fff8
             ;
         ;
