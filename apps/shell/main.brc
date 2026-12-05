@@ -8,8 +8,9 @@
     input blob<@B::String> <- @B::String("")
     cmd blob<@B::String> <- @B::String("")
     arg blob<@B::String> <- @B::String("")
+    isFinished bool
 
-    rep
+    rep not isFinished
         @B::String("> ").printColor(@B::String::FOREGROUND_GREEN | @B::String::ATTRIB_BRIGHT)
 
         rep character != '\n'
@@ -39,6 +40,8 @@
             cmd_time()
         else if cmd.isEqual(@B::String("lspci"))
             cmd_lspci()
+        else if cmd.isEqual(@B::String("exec"))
+            cmd_exec(arg)
         // Mem
         else if cmd.isEqual(@B::String("mem"))
             cmd_mem()
@@ -56,6 +59,8 @@
             cmd_play()
         else if cmd.isEqual(@B::String("help"))
             cmd_help()
+        else if cmd.isEqual(@B::String("exit"))
+            isFinished <- true
         // Debug
         else if cmd.isEqual(@B::String("dcpu"))
             @Syscall::Debug::dumpCpuState()
@@ -73,6 +78,9 @@
         character <- '\0'
         input.clear()
     ;
+
+    id u32 <- @Syscall::Process::getId()
+    @Syscall::Process::kill(id)
 ;
 
 // MARK: System
@@ -113,6 +121,10 @@ cmd_lspci fun
 
         @B::String::println()
     ;
+;
+
+cmd_exec fun: path blob<@B::String>
+    @Syscall::Process::exec(path)
 ;
 
 // MARK: Memory
@@ -291,6 +303,7 @@ cmd_help fun
     @B::String("rm <PATH>: Delete file/dir").println()
     @B::String("read <PATH>: Read first 64 bytes").println()
     @B::String("write <PATH>: Write text to a file").println()
+    @B::String("exec <PATH>: Execute an app").println()
     @B::String("mem: Show memory info").println()
     @B::String("play: Plays a tune").println()
     @B::String("dcpu: Dumps current CPU state").println()

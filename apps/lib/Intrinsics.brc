@@ -1,9 +1,9 @@
 @import BSys
 
-@ memset fun: aTarget a, value u32, size u32
-    @BSys::memSet(value.u8, aTarget, size)
+@ memset fun: a_target a, value u32, size u32
+    @BSys::memSet8(value.u8, a_target, size)
 ;
 
-@ memcpy fun: aTarget a, aSource a, size u32
-    @BSys::memCopy(aSource, aTarget, size)
+@ memcpy fun: a_target a, a_source a, size u32
+    @BSys::memCopy(a_source, a_target, size)
 ;

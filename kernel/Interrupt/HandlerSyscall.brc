@@ -30,6 +30,9 @@ HandlerSyscall::Memory::EXPAND_HEAP u32 <- 0x101
 // Process
 HandlerSyscall::Process::YIELD u32 <- 0x200
 HandlerSyscall::Process::SLEEP u32 <- 0x201
+HandlerSyscall::Process::GET_ID u32 <- 0x202
+HandlerSyscall::Process::KILL u32 <- 0x203
+HandlerSyscall::Process::EXEC u32 <- 0x204
 
 // Storage
 HandlerSyscall::Storage::GET_ENTRY_INFO u32 <- 0x300
@@ -153,6 +156,18 @@ HandlerSyscall::Audio::STOP u32 <- 0x701
             @Dispatch::Dispatcher::instance.yield()
         else if eax = HandlerSyscall::Process::SLEEP
             @Dispatch::Dispatcher::instance.sleep(ebx)
+        else if eax = HandlerSyscall::Process::GET_ID
+            p_currentProcess ptr<blob<@Dispatch::Process>> <- @Dispatch::Dispatcher::instance.getCurrentProcess()
+            if p_currentProcess.vadr = 0: ret 0
+            ret p_currentProcess.val.id
+        else if eax = HandlerSyscall::Process::KILL
+            id u32 <- ebx
+            @Dispatch::Dispatcher::instance.killProcess(id)
+        else if eax = HandlerSyscall::Process::EXEC
+            p_path ptr<blob<@B::String>> <- ebx.a.ptr<blob<@B::String>>
+            p_fsNode ptr<blob<@Storage::Entry>> <- @Storage::instance.bootFilesystem.getEntry(p_path.val)
+            if p_fsNode.vadr = 0: ret 0
+            @Dispatch::Dispatcher::instance.createProcessFromFsNode(p_fsNode)
         // MARK: Storage
         else if eax = HandlerSyscall::Storage::GET_ENTRY_INFO
             resourceId u32 <- ebx

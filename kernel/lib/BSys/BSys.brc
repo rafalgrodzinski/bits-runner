@@ -5,7 +5,7 @@
 @import BiosService
 @import Storage
 
-// Memory
+// MARK: Memory
 @ memAllocAligned fun: size u32, shouldClear bool, alignment u32 -> a
     ret @Memory::HeapManager::instance.allocAligned({0}, size, shouldClear, alignment)
 ;
@@ -67,7 +67,7 @@
     rep stosd
 ;
 
-// Print
+// MARK: Print
 printAttribute u8 <- 0x07
 
 @ printChar fun: character u8
@@ -82,7 +82,7 @@ printAttribute u8 <- 0x07
     printAttribute <- 0x07
 ;
 
-// FsNode, File, Dir
+// MARK: Storage
 @ fileOpen fun: a_path a -> u64
     ret @Storage::instance.bootFilesystem.getEntry(a_path.ptr<blob<@B::String>>.val).vadr.u64
 ;

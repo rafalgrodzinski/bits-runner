@@ -93,18 +93,6 @@ Memory::EXPAND_HEAP u32 <- 0x101
     ret syscallRaw(Memory::EXPAND_HEAP, size, 0, 0, 0, 0)
 ;
 
-// MARK: Process
-Process::YIELD u32 <- 0x200
-Process::SLEEP u32 <- 0x201
-
-@ Process::yield fun
-    syscallRaw(Process::YIELD, 0, 0, 0, 0, 0)
-;
-
-@ Process::sleep fun: milliseconds u32
-    syscallRaw(Process::SLEEP, milliseconds, 0, 0, 0, 0)
-;
-
 // MARK: Storage
 Storage::GET_ENTRY_INFO u32 <- 0x300
 Storage::DELETE_ENTRY u32 <- 0x301
@@ -231,37 +219,4 @@ Audio::STOP u32 <- 0x701
 
 @ Audio::stop fun
     syscallRaw(Audio::STOP, 0, 0, 0, 0, 0)
-;
-
-// MARK: Debug
-Debug::DUMP_PAGING u32 <- 0x00
-Debug::DUMP_STACK u32 <- 0x01
-Debug::DUMP_MEMORY u32 <- 0x02
-Debug::PRINT u32 <- 0x03
-
-@ debugCallRaw raw<"m, m, m, ~{eax}, ~{ebx}, ~{ecx}">: /*$0*/debugCallNumber u32, /*$1*/arg0 u32, /*$2*/arg1 u32
-    mov eax, $0
-    mov ebx, $1
-    mov ecx, $2
-    int 0x32
-;
-
-@ Debug::dumpCpuState raw
-    int 0x31
-;
-
-@ Debug::dumpPaging fun
-    debugCallRaw(Debug::DUMP_PAGING, 0, 0)
-;
-
-@ Debug::dumpStack fun: size u32
-    debugCallRaw(Debug::DUMP_STACK, size, 0)
-;
-
-@ Debug::dumpMemory fun: aMem a, size u32
-    debugCallRaw(Debug::DUMP_MEMORY, aMem.u32, size)
-;
-
-@ Debug::print fun: string blob<@B::String>
-    debugCallRaw(Debug::PRINT, string.adr.u32, 0)
 ;

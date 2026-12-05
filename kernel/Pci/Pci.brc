@@ -88,7 +88,7 @@ DeviceType::CARDBUS_BRIDGE u8 <- 2
         ;
 
         // Has multiple functions?
-        if funNum = 0 and headerType &? 0x80
+        if funNum = 0 and headerType.bit[7]
             rep funNum u32 <- 1, funNum < 8, funNum <- funNum + 1
                 it.scanDevice(busNum, deviceNum, funNum.u8)
             ;

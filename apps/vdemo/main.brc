@@ -15,6 +15,8 @@ demoMode u32 <- 0
 ascii u32
 mouseState blob<@Syscall::MouseState>
 
+isFinished bool
+
 setMode fun: mode u32
     if mode = 0
         width <- mode0.width
@@ -33,6 +35,9 @@ readKeyboard fun
         demoMode <- if demoMode = 0: DEMOS_COUNT - 1 else: demoMode - 1
     else if ascii = 'x'
         demoMode <- if demoMode < DEMOS_COUNT - 1: demoMode + 1 else: 0
+    else if ascii = 'q'
+        demoMode <- 0xff
+        isFinished <- true
     ;
 ;
 
@@ -59,7 +64,7 @@ readMouse fun
         ;
     ;
 
-    rep
+    rep not isFinished
              if demoMode = 0: demo_0()
         else if demoMode = 1: demo_1()
         else if demoMode = 2: demo_2()
@@ -68,6 +73,9 @@ readMouse fun
         else if demoMode = 5: demo_5()
         else if demoMode = 6: demo_6()
     ;
+
+    id u32 <- @Syscall::Process::getId()
+    @Syscall::Process::kill(id)
 ;
 
 demo_0 fun
@@ -158,7 +166,7 @@ demo_2 fun
 
         @Syscall::Video::clear(resourceId, bgRed, bgGreen, bgBlue)
 
-        if mouseState.buttonsState &? 0x01
+        if mouseState.buttonsState.bit[0]
             fgRed <- fgRed + 7
             if fgRed > 255: fgRed <- fgRed - 255
 
@@ -169,7 +177,7 @@ demo_2 fun
             if fgBlue > 255: fgBlue <- fgBlue - 255
         ;
 
-        if mouseState.buttonsState &? 0x02
+        if mouseState.buttonsState.bit[1]
             bgRed <- bgRed + 5
             if bgRed > 255: bgRed <- bgRed - 255
 
@@ -225,7 +233,7 @@ demo_3 fun
 
         @Syscall::Video::clear(resourceId, bgRed, bgGreen, bgBlue)
 
-        if mouseState.buttonsState &? 0x01
+        if mouseState.buttonsState.bit[0]
             fgRed <- fgRed + 1
             if fgRed > 255: fgRed <- fgRed - 255
 
@@ -236,7 +244,7 @@ demo_3 fun
             if fgBlue > 255: fgBlue <- fgBlue - 255
         ;
 
-        if mouseState.buttonsState &? 0x02
+        if mouseState.buttonsState.bit[1]
             bgRed <- bgRed + 9
             if bgRed > 255: bgRed <- bgRed - 255
 
@@ -291,7 +299,7 @@ demo_4 fun
         readKeyboard()
         readMouse()
 
-        if mouseState.buttonsState &? 0x01
+        if mouseState.buttonsState.bit[0]
             red <- red + 1
             if red > 255: red <- red - 255
 
@@ -302,7 +310,7 @@ demo_4 fun
             if blue > 255: blue <- blue - 255
         ;
 
-        if mouseState.buttonsState &? 0x02
+        if mouseState.buttonsState.bit[1]
             isFront <- not isFront
         ;
 
@@ -362,7 +370,7 @@ demo_5 fun
         readKeyboard()
         readMouse()
 
-        if mouseState.buttonsState &? 0x01
+        if mouseState.buttonsState.bit[0]
             red <- red + 3
             if red > 255: red <- red - 255
 
