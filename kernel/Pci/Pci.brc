@@ -36,7 +36,7 @@ DeviceType::CARDBUS_BRIDGE u8 <- 2
         // get common info
         deviceId u16 <- ((register0 >> 16) & 0xffff).u16
         class u8 <- ((register2 >> 24) & 0xff).u8
-        subclass u8 <- ((register2 >> 16) & 0xff).u8
+        subClass u8 <- ((register2 >> 16) & 0xff).u8
         headerType u8 <- ((register3 >> 16) & 0xff).u8
         type u8 <- headerType & 0x7f
 
@@ -57,6 +57,12 @@ DeviceType::CARDBUS_BRIDGE u8 <- 2
 
             @BSys::debugPrintSerial(" ")
 
+            @BSys::debugPrintSerial(@B::StringHexForU32(class).string)
+            @BSys::debugPrintSerial(":")
+            @BSys::debugPrintSerial(@B::StringHexForU32(subClass).string)
+
+            @BSys::debugPrintSerial(" ")
+
             @BSys::debugPrintSerial(@B::StringHexForU32(vendorId).string)
             @BSys::debugPrintSerial(":")
             @BSys::debugPrintSerial(@B::StringHexForU32(deviceId).string)
@@ -68,11 +74,12 @@ DeviceType::CARDBUS_BRIDGE u8 <- 2
                 busNum,
                 deviceNum,
                 funNum,
+
+                class,
+                subClass,
                 
                 vendorId,
                 deviceId,
-                class,
-                subclass,
                 
                 bar0,
                 bar1,

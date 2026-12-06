@@ -1,0 +1,24 @@
+@module Audio
+
+@import Pci
+
+@ instance blob<Audio>
+
+@ Audio blob
+    @ i_primary proto<Audio>
+
+    driverAc97 blob<Driver::Ac97>
+    driverNone blob<Driver::None>
+
+    @ init fun
+        rep i u32, i < @Pci::instance.devices.count, i <- i + 1
+            if it.driverAc97.init(@Pci::instance.devices.at(i).ptr<blob<@Pci::Device>>)
+                it.i_primary <- {it.driverAc97.ptr}
+                @BSys::debugPrintSerial("[AUDIO] Initialized AC'97\n")
+                ret
+            ;
+        ;
+        it.i_primary <- {it.driverNone.ptr}
+        @BSys::debugPrintSerial("[AUDIO] Initialized None\n")
+    ;
+;

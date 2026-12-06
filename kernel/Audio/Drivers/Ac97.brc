@@ -1,0 +1,55 @@
+@module Audio
+
+@import BSys
+@import Pci
+
+// MARK: PCI
+Driver::Ac97::PCI_CLASS u8 <- 0x04
+Driver::Ac97::PCI_SUB_CLASS u8 <- 0x01
+
+// MARK: Register
+Driver::Ac97::REG0_RESET_CAPS u16 <- 0x00
+Driver::Ac97::REG0_MASTER_VOLUME u16 <- 0x02
+Driver::Ac97::REG0_PCM_VOLUME u16 <- 0x18
+
+Driver::Ac97::REG1_GLOBAL_CONTROL u16 <- 0x2c
+Driver::Ac97::REG1_TRANSFER_CONTROL u16 <- 0x1b
+
+@ Driver::Ac97 blob: Audio
+    regBase0 u16
+    regBase1 u16
+
+    @ init fun: p_pciDevice ptr<blob<@Pci::Device>> -> bool
+        // Check if the PCI device matches
+        if p_pciDevice.val.class != Driver::Ac97::PCI_CLASS or
+           p_pciDevice.val.subClass != Driver::Ac97::PCI_SUB_CLASS: ret false
+
+        // Enable IO Space & bus master
+        p_pciDevice.val.sendCommand(@Pci::Device::CMD_REG_IO | @Pci::Device::CMD_REG_BUS_MASTER)
+
+        // Get port base for registers
+        it.regBase0 <- (p_pciDevice.val.bar0 & 0xfffc).u16
+        it.regBase1 <- (p_pciDevice.val.bar1 & 0xfffc).u16
+
+        // Initialize device
+        @BSys::out32(it.regBase1 + Driver::Ac97::REG1_GLOBAL_CONTROL, 0b0010) // Resume
+        @BSys::out32(it.regBase0 + Driver::Ac97::REG0_RESET_CAPS, 1) // Reset NAM registers
+        @BSys::out32(it.regBase0 + Driver::Ac97::REG0_PCM_VOLUME, 0) // Set max volume & unmute
+
+        it.setVolume(100, 100)
+
+        ret true
+    ;
+
+    @ setVolume fun: leftPercent u32, rightPercent u32
+        if leftPercent = 0 and rightPercent = 0
+            @BSys::out16(it.regBase0 + Driver::Ac97::REG0_MASTER_VOLUME, 0xffff)
+            ret
+        ;
+
+        @BSys::out16(it.regBase0 + Driver::Ac97::REG0_MASTER_VOLUME, 0x0000)
+    ;
+
+    @ play fun
+    ;
+;

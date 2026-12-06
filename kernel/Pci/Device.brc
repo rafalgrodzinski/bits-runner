@@ -2,15 +2,20 @@
 
 @import BSys
 
+@ Device::CMD_REG_IO u16 <- 0b0000_0001
+@ Device::CMD_REG_MEM_SPACE u16 <- 0b0000_0010
+@ Device::CMD_REG_BUS_MASTER u16 <- 0b0000_0100
+
 @ Device blob
     @ busNum u8
     @ deviceNum u8
     @ funNum u8
 
-    @ vendorId u16
-    @ deviceId u16
     @ class u8
     @ subClass u8
+
+    @ vendorId u16
+    @ deviceId u16
 
     @ bar0 u32
     @ bar1 u32
@@ -45,10 +50,11 @@ busNum u8,
 deviceNum u8,
 funNum u8,
 
-vendorId u16,
-deviceId u16,
 class u8,
 subClass u8,
+
+vendorId u16,
+deviceId u16,
 
 bar0 u32,
 bar1 u32,
@@ -64,10 +70,11 @@ bar5 u32 -> ptr<blob<Device>>
     p_device.val.deviceNum <- deviceNum
     p_device.val.funNum <- funNum
 
-    p_device.val.vendorId <- vendorId
-    p_device.val.deviceId <- deviceId
     p_device.val.class <- class
     p_device.val.subClass <- subClass
+
+    p_device.val.vendorId <- vendorId
+    p_device.val.deviceId <- deviceId
 
     p_device.val.bar0 <- bar0
     p_device.val.bar1 <- bar1
