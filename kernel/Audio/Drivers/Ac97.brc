@@ -17,15 +17,11 @@ Driver::Ac97::REG0_PCM_VOLUME_16 u16 <- 0x18
 Driver::Ac97::REG1_GLOBAL_CONTROL_32 u16 <- 0x2c
 Driver::Ac97::REG1_GLOBAL_STATUS_32 u16 <- 0x30
 
-Driver::Ac97::REG1_NABM_PCM_IN_TRANSFER_CONTROL_8 u16 <- 0x00 + 0x0b // Transfer control
-
 Driver::Ac97::REG1_NABM_PCM_OUT_BDL_PADR_32 u16 <- 0x10 + 0x00 // Physical address of buffer descriptors list
 Driver::Ac97::REG1_NABM_PCM_OUT_BDL_CURRENT_8 u16 <- 0x10 + 0x04 // Current descriptor entry index
 Driver::Ac97::REG1_NABM_PCM_OUT_BDL_LAST_8 u16 <- 0x10 + 0x05 // Index of the last entry to play
 Driver::Ac97::REG1_NABM_PCM_OUT_STATUS_16 u16 <- 0x10 + 0x06 // Status of data transfer
 Driver::Ac97::REG1_NABM_PCM_OUT_TRANSFER_CONTROL_8 u16 <- 0x10 + 0x0b // Transfer control
-
-Driver::Ac97::REG1_NABM_MIC_TRANSFER_CONTROL_8 u16 <- 0x00 + 0x0b // Transfer control
 
 Driver::Ac97::BufferDescriptorList blob
     address u32
@@ -59,10 +55,7 @@ Driver::Ac97::instance blob<Driver::Ac97>
         it.regBase1 <- (p_pciDevice.val.bar1 & 0xfffc).u16
 
         // Initialize device
-        @BSys::out32(it.regBase1 + Driver::Ac97::REG1_GLOBAL_CONTROL_32, 0b0000) // Resume device
         @BSys::out32(it.regBase1 + Driver::Ac97::REG1_GLOBAL_CONTROL_32, 0b0010) // Resume device
-        @BSys::out32(it.regBase1 + Driver::Ac97::REG1_GLOBAL_CONTROL_32, 0b0011) // Resume device
-        //rep i u32, i < 1_000_000 and not @BSys::in32(it.regBase1 + Driver::Ac97::REG1_GLOBAL_STATUS_32) &? 0x80, i <- i + 1:
         @BSys::out16(it.regBase0 + Driver::Ac97::REG0_RESET_CAPS_16, 1) // Reset NAM registers
         @BSys::out16(it.regBase0 + Driver::Ac97::REG0_PCM_VOLUME_16, 0) // Set max PCM volume & unmute
 
@@ -326,9 +319,7 @@ Driver::Ac97::instance blob<Driver::Ac97>
         ;
 
         // Reset NABM registers
-        @BSys::out8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_IN_TRANSFER_CONTROL_8, 0b0000_0010)
         @BSys::out8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_TRANSFER_CONTROL_8, 0b0000_0010)
-        @BSys::out8(it.regBase1 + Driver::Ac97::REG1_NABM_MIC_TRANSFER_CONTROL_8, 0b0000_0010)
         rep i u32, i < 1_000_000 and @BSys::in8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_TRANSFER_CONTROL_8) &? 0b0010, i <- i + 1:
 
         // Point the physical address of the buffer descriptors list
@@ -352,11 +343,10 @@ Driver::Ac97::instance blob<Driver::Ac97>
     ;
 
     @ play fun
-        @BSys::out8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_TRANSFER_CONTROL_8, 0b0001_1101)
+        @BSys::out8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_TRANSFER_CONTROL_8, 0b0001_0001)
     ;
 
     handleInterrupt fun
-    @BSys::debugPrintSerial("audio int 1")
         // Check if last buffer entry, IOC, or FIFO error interrupt has been triggered
         handledInt u16 <- @BSys::in8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_STATUS_16) & 0b0001_1100
         if handledInt = 0: ret
