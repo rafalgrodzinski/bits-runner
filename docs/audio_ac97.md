@@ -12,6 +12,18 @@ class: 0x04
 subclass: 0x01
 ```
 
+## Buffer Descriptors List
+```sh
+0x00 (4 bytes) # Physical address to samples data
+0x04 (2 bytes) # Number of samples
+0x06 (2 bytes)
+0
+⋮  Unused
+13
+14 Last entry, stop playing
+15 Enable interrupt when transferred
+```
+
 ## Registers
 ```sh
 BAR0 + 0x00 Reset/Caps (2 bytes) # Writing any value resets all the registers. Reading returns a list of capabilities
