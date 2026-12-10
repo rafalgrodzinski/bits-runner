@@ -24,6 +24,8 @@
     @ bar4 u32
     @ bar5 u32
 
+    @ irq u8
+
     @ sendCommand fun: command u16
         // encode address
         pciAdr u32 <- 0x8000_0000 // <31: enable>
@@ -43,6 +45,9 @@
         @BSys::out32(Port::CONFIG_ADR, pciAdr)
         @BSys::out32(Port::CONFIG_DATA, reg1)
     ;
+
+    @ readConfig fun
+    ;
 ;
 
 @ Device fun:
@@ -61,7 +66,9 @@ bar1 u32,
 bar2 u32,
 bar3 u32,
 bar4 u32,
-bar5 u32 -> ptr<blob<Device>>
+bar5 u32,
+
+irq u8 -> ptr<blob<Device>>
 
     p_device ptr<blob<Device>> <- @BSys::memAlloc(blob<Device>.size).ptr<blob<Device>>
     if p_device.vadr = 0: ret {0}
@@ -82,6 +89,8 @@ bar5 u32 -> ptr<blob<Device>>
     p_device.val.bar3 <- bar3
     p_device.val.bar4 <- bar4
     p_device.val.bar5 <- bar5
+
+    p_device.val.irq <- irq
 
     ret p_device
 ;

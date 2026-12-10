@@ -1,30 +1,32 @@
 @module Audio
 
 @import BSys
-@import Pci
+@import Interrupt
 @import Memory
+@import Pci
 
 // MARK: PCI
 Driver::Ac97::PCI_CLASS u8 <- 0x04
 Driver::Ac97::PCI_SUB_CLASS u8 <- 0x01
 
 // MARK: Registers
-Driver::Ac97::REG0_RESET_CAPS u16 <- 0x00
-Driver::Ac97::REG0_MASTER_VOLUME u16 <- 0x02
-Driver::Ac97::REG0_PCM_VOLUME u16 <- 0x18
+Driver::Ac97::REG0_RESET_CAPS_16 u16 <- 0x00
+Driver::Ac97::REG0_MASTER_VOLUME_16 u16 <- 0x02
+Driver::Ac97::REG0_PCM_VOLUME_16 u16 <- 0x18
 
 Driver::Ac97::REG1_NABM_PCM_OUT_BDL_PADR_32 u16 <- 0x10 + 0x00 // Physical address of buffer descriptors list
-Driver::Ac97::REG1_NAMB_PCM_OUT_BDL_CURRENT_8 u16 <- 0x10 + 0x04 // Current descriptor entry
+Driver::Ac97::REG1_NABM_PCM_OUT_BDL_CURRENT_8 u16 <- 0x10 + 0x04 // Current descriptor entry
 Driver::Ac97::REG1_NABM_PCM_OUT_BDL_COUNT_8 u16 <- 0x10 + 0x05 // Number of all descriptor entries
-Driver::Ac97::REG1_NAMB_PCM_OUT_TRANSFER_CONTROL_8 u16 <- 0x10 + 0x0b // Transfer control
-Driver::Ac97::REG1_GLOBAL_CONTROL u16 <- 0x2c
-Driver::Ac97::REG1_TRANSFER_CONTROL u16 <- 0x1b
+Driver::Ac97::REG1_NABM_PCM_OUT_TRANSFER_CONTROL_8 u16 <- 0x10 + 0x0b // Transfer control
+Driver::Ac97::REG1_GLOBAL_CONTROL_32 u16 <- 0x2c
 
 BufferDescriptorList blob
     address u32
     samplesCout u16
     flags u16
 ;
+
+Driver::Ac97::instance blob<Driver::Ac97>
 
 @ Driver::Ac97 blob: Audio
     regBase0 u16
@@ -41,17 +43,20 @@ BufferDescriptorList blob
         // Enable IO Space & bus master
         p_pciDevice.val.sendCommand(@Pci::Device::CMD_REG_IO | @Pci::Device::CMD_REG_BUS_MASTER)
 
+        // Register IRQ
+        @Interrupt::Handler::instance.registerIrqCallback(p_pciDevice.val.irq, Driver::Ac97::irqCallback.ptr)
+
         // Get port base for registers
         it.regBase0 <- (p_pciDevice.val.bar0 & 0xfffc).u16
         it.regBase1 <- (p_pciDevice.val.bar1 & 0xfffc).u16
 
         // Initialize device
-        @BSys::out32(it.regBase1 + Driver::Ac97::REG1_GLOBAL_CONTROL, 0b0010) // Resume
-        @BSys::out32(it.regBase0 + Driver::Ac97::REG0_RESET_CAPS, 1) // Reset NAM registers
-        @BSys::out32(it.regBase0 + Driver::Ac97::REG0_PCM_VOLUME, 0) // Set max PCM volume & unmute
+        @BSys::out32(it.regBase1 + Driver::Ac97::REG1_GLOBAL_CONTROL_32, 0b0011) // Resume
+        @BSys::out16(it.regBase0 + Driver::Ac97::REG0_RESET_CAPS_16, 1) // Reset NAM registers
+        @BSys::out16(it.regBase0 + Driver::Ac97::REG0_PCM_VOLUME_16, 0) // Set max PCM volume & unmute
 
         // Test
-        it.buffers <-{
+        it.buffers <- {
             0x0000, 0x0000, 0x0218, 0x042d, 0x042d, 0x0848, 0x063e, 0x0c3f, 0x0848, 0x1000, 0x0a49, 0x137b, 0x0c3f, 0x16a1, 0x0e27, 0x1963,
             0x1000, 0x1bb6, 0x11c7, 0x1d90, 0x137b, 0x1ee9, 0x1519, 0x1fba, 0x16a1, 0x2000, 0x180f, 0x1fba, 0x1963, 0x1ee9, 0x1a9b, 0x1d90,
             0x1bb6, 0x1bb6, 0x1cb3, 0x1963, 0x1d90, 0x16a1, 0x1e4d, 0x137b, 0x1ee9, 0x1000, 0x1f63, 0x0c3f, 0x1fba, 0x0848, 0x1fee, 0x042d,
@@ -183,12 +188,13 @@ BufferDescriptorList blob
         it.bufferDescriptorsList[1] <- {
             @Memory::PagingManager::ladrToPadr(it.buffers[960].adr).u32,
             960,
-            0x0000
+            0x8000
         }
 
         @BSys::out32(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_BDL_PADR_32, @Memory::PagingManager::ladrToPadr(it.bufferDescriptorsList.adr).u32)
-        @BSys::out8(it.regBase1 + Driver::Ac97::REG1_NAMB_PCM_OUT_BDL_CURRENT_8, 0)
-        @BSys::out8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_BDL_COUNT_8, 2)
+        @BSys::out32(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_TRANSFER_CONTROL_8, 0b0000_0010)
+        @BSys::out8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_BDL_CURRENT_8, 0)
+        @BSys::out8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_BDL_COUNT_8, 1)
 
         it.setVolume(100, 100)
 
@@ -199,14 +205,23 @@ BufferDescriptorList blob
 
     @ setVolume fun: leftPercent u32, rightPercent u32
         if leftPercent = 0 and rightPercent = 0
-            @BSys::out16(it.regBase0 + Driver::Ac97::REG0_MASTER_VOLUME, 0xffff)
+            @BSys::out16(it.regBase0 + Driver::Ac97::REG0_MASTER_VOLUME_16, 0xffff)
             ret
         ;
 
-        @BSys::out16(it.regBase0 + Driver::Ac97::REG0_MASTER_VOLUME, 0x0000)
+        @BSys::out16(it.regBase0 + Driver::Ac97::REG0_MASTER_VOLUME_16, 0x0000)
     ;
 
     @ play fun
-        @BSys::out8(it.regBase1 + Driver::Ac97::REG1_NAMB_PCM_OUT_TRANSFER_CONTROL_8, 0b0000_0001)
+        @BSys::out8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_TRANSFER_CONTROL_8, 0b0000_0001)
     ;
+
+    handleInterrupt fun
+        @BSys::debugPrintSerial("audio int\n")
+        @BSys::out8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_BDL_CURRENT_8, 0)
+    ;
+;
+
+Driver::Ac97::irqCallback fun
+    Driver::Ac97::instance.handleInterrupt()
 ;
