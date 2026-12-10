@@ -14,12 +14,13 @@ Driver::Ac97::REG0_RESET_CAPS_16 u16 <- 0x00
 Driver::Ac97::REG0_MASTER_VOLUME_16 u16 <- 0x02
 Driver::Ac97::REG0_PCM_VOLUME_16 u16 <- 0x18
 
+Driver::Ac97::REG1_GLOBAL_CONTROL_32 u16 <- 0x2c
+
 Driver::Ac97::REG1_NABM_PCM_OUT_BDL_PADR_32 u16 <- 0x10 + 0x00 // Physical address of buffer descriptors list
 Driver::Ac97::REG1_NABM_PCM_OUT_BDL_CURRENT_8 u16 <- 0x10 + 0x04 // Current descriptor entry index
 Driver::Ac97::REG1_NABM_PCM_OUT_BDL_LAST_8 u16 <- 0x10 + 0x05 // Index of the last entry to play
 Driver::Ac97::REG1_NABM_PCM_OUT_STATUS_16 u16 <- 0x10 + 0x06 // Status of data transfer
 Driver::Ac97::REG1_NABM_PCM_OUT_TRANSFER_CONTROL_8 u16 <- 0x10 + 0x0b // Transfer control
-Driver::Ac97::REG1_GLOBAL_CONTROL_32 u16 <- 0x2c
 
 Driver::Ac97::BufferDescriptorList blob
     address u32
