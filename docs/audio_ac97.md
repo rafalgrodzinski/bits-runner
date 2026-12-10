@@ -20,11 +20,50 @@ BAR0 + 0x18 PCM Volume (2 bytes)
 
 BAR1 + 0x2c (4 bytes)
 
+# NABM (Native Audio Bus Master)
 NABM + 0x00 (4 bytes) # Physical address of buffer descriptors list
+0
+⋮ 0
+2
+3
+⋮ Base address # Physical base address of Buffer Descriptor List aligned to 4 bytes
+31
+
 NABM + 0x04 (1 byte) # Current descriptor entry index
+0
+⋮ Index
+4
+5
+⋮ 0
+7
+
 NABM + 0x05 (1 byte) # Index of the last entry to play
+0
+⋮ Index
+4
+5
+⋮ 0
+7
+
 NABM + 0x06 (2 byte) # Status of data transfer
+0 DMA controller status # Set when transfering data, cleared when transfer stops
+1 End of transfer # Set if current index is equal to last index
+2 Last entry interrupt
+3 IOC interrupt
+4 FIFO error interrupt
+5
+⋮ Unused
+15
+
 NABM + 0x0b (1 byte) # Transfer control
+0 DMA control # Set to start data transfer (paly), clear to stop (pause)
+1 Reset # Set to reset thisNABM registers
+2 Last entry interrupt enable # Trigger interrupt once buffer with the last index (0x05) is played
+3 IOC interrupt enable
+4 FIFO error interrupt enable
+5
+⋮ Unused
+7
 ```
 
 

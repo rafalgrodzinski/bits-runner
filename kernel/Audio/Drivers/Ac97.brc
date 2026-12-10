@@ -346,6 +346,7 @@ Driver::Ac97::instance blob<Driver::Ac97>
     ;
 
     handleInterrupt fun
+    @BSys::debugPrintSerial("audio int 1")
         // Check if last buffer entry, IOC, or FIFO error interrupt has been triggered
         handledInt u16 <- @BSys::in8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_STATUS_16) & 0b0001_1100
         if handledInt = 0: ret
