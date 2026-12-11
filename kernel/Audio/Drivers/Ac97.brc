@@ -45,7 +45,7 @@ Driver::Ac97::instance blob<Driver::Ac97>
         if p_pciDevice.val.class != Driver::Ac97::PCI_CLASS or
            p_pciDevice.val.subClass != Driver::Ac97::PCI_SUB_CLASS: ret false
 
-        // Enable IO Space & bus master
+        // Enable IO Space & bus mastering
         p_pciDevice.val.sendCommand(@Pci::Device::CMD_REG_IO | @Pci::Device::CMD_REG_BUS_MASTER)
 
         // Register IRQ
@@ -232,6 +232,7 @@ Driver::Ac97::instance blob<Driver::Ac97>
     ;
 
     handleInterrupt fun
+        @BSys::debugPrintSerial("Int rec\r\n")
         // Check if last buffer entry, IOC, or FIFO error interrupt has been triggered
         handledInt u16 <- @BSys::in8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_STATUS_16) & 0b0001_1100
         if handledInt = 0: ret
