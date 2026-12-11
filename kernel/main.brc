@@ -38,9 +38,9 @@
     @B::String("All ready, welcome to Bits Runner!\n").printlnColor(@B::String::FOREGROUND_GREEN)
 
     // Start shell
-    @Dispatch::Dispatcher::instance.createProcessFromFsNode(
+    /*@Dispatch::Dispatcher::instance.createProcessFromFsNode(
         @Storage::instance.bootFilesystem.getEntry(@B::String("/APPS/SHELL.BIN"))
-    )
+    )*/
 
     @Dispatch::Dispatcher::instance.start()
 ;
