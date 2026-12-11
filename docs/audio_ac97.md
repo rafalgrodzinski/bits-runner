@@ -30,7 +30,21 @@ BAR0 + 0x00 Reset/Caps (2 bytes) # Writing any value resets all the registers. R
 BAR0 + 0x02 Master Volume (2 bytes)
 BAR0 + 0x18 PCM Volume (2 bytes)
 
+BAR0 + 0x26 Powerdown Control/Status (2 bytes)
+0  ADC ready
+1  DAC ready
+2  Mixer ready
+3  Reference voltage ready
+4
+⋮  Unused
+7
+
+
 BAR1 + 0x2c (4 bytes)
+
+BAR1 + 0x30 Global Status (4 bytes)
+8  Primary codec ready
+9  Secondary codec ready
 
 # NABM (Native Audio Bus Master)
 NABM + 0x00 (4 bytes) # Physical address of buffer descriptors list

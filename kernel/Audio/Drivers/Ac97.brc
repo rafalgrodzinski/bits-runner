@@ -12,7 +12,9 @@ Driver::Ac97::PCI_SUB_CLASS u8 <- 0x01
 // MARK: Registers
 Driver::Ac97::REG0_RESET_CAPS_16 u16 <- 0x00
 Driver::Ac97::REG0_MASTER_VOLUME_16 u16 <- 0x02
+Driver::Ac97::REG0_AUX_VOLUME_16 u16 <- 0x04
 Driver::Ac97::REG0_PCM_VOLUME_16 u16 <- 0x18
+Driver::Ac97::REG0_POWER_DOWN_16 u16 <- 0x26
 
 Driver::Ac97::REG1_GLOBAL_CONTROL_32 u16 <- 0x2c
 Driver::Ac97::REG1_GLOBAL_STATUS_32 u16 <- 0x30
@@ -55,8 +57,16 @@ Driver::Ac97::instance blob<Driver::Ac97>
         it.regBase1 <- (p_pciDevice.val.bar1 & 0xfffc).u16
 
         // Initialize device
+        @BSys::out32(it.regBase1 + Driver::Ac97::REG1_GLOBAL_CONTROL_32, 0b0000) // Set cold reset
         @BSys::out32(it.regBase1 + Driver::Ac97::REG1_GLOBAL_CONTROL_32, 0b0010) // Resume device
+        rep ts u32 <- @BSys::getTimestampMs(), @BSys::getTimestampMs() < ts + 500 and not @BSys::in32(it.regBase0 + Driver::Ac97::REG1_GLOBAL_STATUS_32) &? 0x100: // Check if primary codec is ready for 500ms
+        if not @BSys::in32(it.regBase0 + Driver::Ac97::REG1_GLOBAL_STATUS_32) &? 0x100: ret false // Abort if primary codec not read
+
         @BSys::out16(it.regBase0 + Driver::Ac97::REG0_RESET_CAPS_16, 1) // Reset NAM registers
+        rep ts u32 <- @BSys::getTimestampMs(), @BSys::getTimestampMs() < ts + 500 and not @BSys::in16(it.regBase0 + Driver::Ac97::REG0_POWER_DOWN_16) &? 0xf: // Check if device is ready for 500ms
+        if not @BSys::in16(it.regBase0 + Driver::Ac97::REG0_POWER_DOWN_16) &? 0xf: ret false // Abort if device not ready
+    
+        @BSys::out16(it.regBase0 + Driver::Ac97::REG0_AUX_VOLUME_16, 0) // Set max AUX volume & unmute
         @BSys::out16(it.regBase0 + Driver::Ac97::REG0_PCM_VOLUME_16, 0) // Set max PCM volume & unmute
 
         // Test
