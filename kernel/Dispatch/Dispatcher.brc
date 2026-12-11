@@ -98,6 +98,7 @@ Dispatcher::tss blob<Tss>
 
     runNextProcess fun
         if it.processes.count = 0
+            @BSys::enableInterrupts()
             rep: @BSys::halt()
         ;
 
@@ -120,7 +121,7 @@ Dispatcher::tss blob<Tss>
 
             // We checked all the processes, so let's wait for a tick
             if (nextProcessIndex = it.currentProcessIndex or it.currentProcessIndex >= it.processes.count) and not shouldRun
-                @BSys::enableInterrupts()                
+                @BSys::enableInterrupts()
                 @BSys::halt()
             ;
 
