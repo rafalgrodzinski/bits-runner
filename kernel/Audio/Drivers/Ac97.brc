@@ -331,7 +331,7 @@ Driver::Ac97::instance blob<Driver::Ac97>
 
         // Reset NABM registers
         @BSys::out8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_TRANSFER_CONTROL_8, 0b0000_0010)
-        rep i u32, i < 1_000_000 and @BSys::in8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_TRANSFER_CONTROL_8) &? 0b0010, i <- i + 1:
+        rep ts u32 <- @BSys::getTimestampMs(), @BSys::getTimestampMs() < ts + 500 and @BSys::in8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_TRANSFER_CONTROL_8) &? 0b0010:
 
         // Point the physical address of the buffer descriptors list
         @BSys::out32(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_BDL_PADR_32, @Memory::PagingManager::ladrToPadr(it.bufferDescriptorsList.adr).u32)
