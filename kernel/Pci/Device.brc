@@ -2,15 +2,20 @@
 
 @import BSys
 
+@ Device::CMD_REG_IO u16 <- 0b0000_0001
+@ Device::CMD_REG_MEM_SPACE u16 <- 0b0000_0010
+@ Device::CMD_REG_BUS_MASTER u16 <- 0b0000_0100
+
 @ Device blob
     @ busNum u8
     @ deviceNum u8
     @ funNum u8
 
-    @ vendorId u16
-    @ deviceId u16
     @ class u8
     @ subClass u8
+
+    @ vendorId u16
+    @ deviceId u16
 
     @ bar0 u32
     @ bar1 u32
@@ -18,6 +23,8 @@
     @ bar3 u32
     @ bar4 u32
     @ bar5 u32
+
+    @ irq u8
 
     @ sendCommand fun: command u16
         // encode address
@@ -38,6 +45,9 @@
         @BSys::out32(Port::CONFIG_ADR, pciAdr)
         @BSys::out32(Port::CONFIG_DATA, reg1)
     ;
+
+    @ readConfig fun
+    ;
 ;
 
 @ Device fun:
@@ -45,17 +55,20 @@ busNum u8,
 deviceNum u8,
 funNum u8,
 
-vendorId u16,
-deviceId u16,
 class u8,
 subClass u8,
+
+vendorId u16,
+deviceId u16,
 
 bar0 u32,
 bar1 u32,
 bar2 u32,
 bar3 u32,
 bar4 u32,
-bar5 u32 -> ptr<blob<Device>>
+bar5 u32,
+
+irq u8 -> ptr<blob<Device>>
 
     p_device ptr<blob<Device>> <- @BSys::memAlloc(blob<Device>.size).ptr<blob<Device>>
     if p_device.vadr = 0: ret {0}
@@ -64,10 +77,11 @@ bar5 u32 -> ptr<blob<Device>>
     p_device.val.deviceNum <- deviceNum
     p_device.val.funNum <- funNum
 
-    p_device.val.vendorId <- vendorId
-    p_device.val.deviceId <- deviceId
     p_device.val.class <- class
     p_device.val.subClass <- subClass
+
+    p_device.val.vendorId <- vendorId
+    p_device.val.deviceId <- deviceId
 
     p_device.val.bar0 <- bar0
     p_device.val.bar1 <- bar1
@@ -75,6 +89,8 @@ bar5 u32 -> ptr<blob<Device>>
     p_device.val.bar3 <- bar3
     p_device.val.bar4 <- bar4
     p_device.val.bar5 <- bar5
+
+    p_device.val.irq <- irq
 
     ret p_device
 ;

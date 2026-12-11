@@ -153,7 +153,7 @@ compModes fun: modeA boxed<ptr<blob<Mode>>>, modeB boxed<ptr<blob<Mode>>> -> enu
                 @BSys::debugPrintSerial(@B::StringForU32(vesaModeInfo.height).string)
                 @BSys::debugPrintSerial("@")
                 @BSys::debugPrintSerial(@B::StringForU32(vesaModeInfo.bpp).string)
-                @BSys::debugPrintSerial("\n")
+                @BSys::debugPrintSerial("\r\n")
             ;
         ;
 
@@ -219,9 +219,9 @@ compModes fun: modeA boxed<ptr<blob<Mode>>>, modeB boxed<ptr<blob<Mode>>> -> enu
         @BSys::debugPrintSerial("@")
         @BSys::debugPrintSerial(@B::StringForU32(p_mode.val.bpp).string)
         if it.bufferMode = Adapter::Vesa::BUFFER_MODE_DEVICE
-            @BSys::debugPrintSerial(" HW_DB\n")
+            @BSys::debugPrintSerial(" HW_DB\r\n")
         else
-            @BSys::debugPrintSerial(" SF_DB\n")
+            @BSys::debugPrintSerial(" SF_DB\r\n")
         ;
 
         ret p_surface

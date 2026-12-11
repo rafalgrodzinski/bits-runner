@@ -68,7 +68,7 @@ Handler::INT_DEBUG_CALL u32 <- 0x32
 
             @BSys::debugPrintSerial("[KERNEL] Page fault accessing memory at: ")
             @BSys::debugPrintSerial(@B::StringHexForU32(@BSys::getCr2()).string)
-            @BSys::debugPrintSerial("\n")
+            @BSys::debugPrintSerial("\r\n")
 
             rep: @BSys::halt()
         // IRQs
@@ -100,7 +100,7 @@ Handler::INT_DEBUG_CALL u32 <- 0x32
             @BSys::debugPrintSerial(@B::StringHexForU32(interrupt).string)
             @BSys::debugPrintSerial(", error code: ")
             @BSys::debugPrintSerial(@B::StringHexForU32(errorCode).string)
-            @BSys::debugPrintSerial("\n")
+            @BSys::debugPrintSerial("\r\n")
 
             rep: @BSys::halt()
         ;

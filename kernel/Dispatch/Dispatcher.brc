@@ -62,7 +62,7 @@ Dispatcher::tss blob<Tss>
 
         @BSys::debugPrintSerial("[PROCESS] Creating: ")
         @BSys::debugPrintSerial(@B::StringForU32(it.createdProcessesCount).string)
-        @BSys::debugPrintSerial("\n")
+        @BSys::debugPrintSerial("\r\n")
 
         p_process ptr<blob<Process>> <- Process(
             it.createdProcessesCount,
@@ -98,6 +98,7 @@ Dispatcher::tss blob<Tss>
 
     runNextProcess fun
         if it.processes.count = 0
+            @BSys::enableInterrupts()
             rep: @BSys::halt()
         ;
 
@@ -120,7 +121,7 @@ Dispatcher::tss blob<Tss>
 
             // We checked all the processes, so let's wait for a tick
             if (nextProcessIndex = it.currentProcessIndex or it.currentProcessIndex >= it.processes.count) and not shouldRun
-                @BSys::enableInterrupts()                
+                @BSys::enableInterrupts()
                 @BSys::halt()
             ;
 
@@ -182,7 +183,7 @@ Dispatcher::tss blob<Tss>
     @ killProcess fun: id u32
         @BSys::debugPrintSerial("[PROCESS] Killing: ")
         @BSys::debugPrintSerial(@B::StringForU32(id).string)
-        @BSys::debugPrintSerial("\n")
+        @BSys::debugPrintSerial("\r\n")
 
         rep i u32, i < it.processes.count, i <- i + 1
             p_process ptr<blob<Process>> <- it.processes.at(i).ptr<blob<Process>>

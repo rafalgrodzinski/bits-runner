@@ -10,6 +10,7 @@
 @import Video
 @import Input
 @import Pci
+@import Audio
 
 @ start fun
     // Get boot parameters from BIOS Service
@@ -33,6 +34,7 @@
     @Storage::instance.init(biosBootDriveNumber, bootPartitionFirstSector)
     @Input::instance.init()
     @Video::instance.init()
+    @Audio::instance.init()
     @B::String("All ready, welcome to Bits Runner!\n").printlnColor(@B::String::FOREGROUND_GREEN)
 
     // Start shell

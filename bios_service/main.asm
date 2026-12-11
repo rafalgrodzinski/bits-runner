@@ -501,8 +501,9 @@ restore_v86_mode_interrupts_16:
     rep movsw
 
     ; unmask IRQs
-    mov al, 0x00
+    mov al, 0b10111000 ; Unmasking IRQ 0, 1, 2, 6
     out PIC1_DATA_PORT, al
+    mov al, 0b00111110 ; Unmasking IRQ 8, 14, 15
     out PIC2_DATA_PORT, al
 
     lidt [idt_descriptor_v86_mode]
