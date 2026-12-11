@@ -187,7 +187,7 @@ Adapter::Svga2::CMD_UPDATE u32 <- 1
                     @BSys::debugPrintSerial(@B::StringForU32(height).string)
                     @BSys::debugPrintSerial("@")
                     @BSys::debugPrintSerial(@B::StringForU32(bpp).string)
-                    @BSys::debugPrintSerial("\n")
+                    @BSys::debugPrintSerial("\r\n")
                 ;
             ;
         ;

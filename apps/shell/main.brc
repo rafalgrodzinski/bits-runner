@@ -22,6 +22,7 @@
                 charString blob<@B::String> <- @B::StringForChar(character)
                 charString.print()
             ;
+            @Syscall::Process::sleep(10)
         ;
 
         // split into cmd and arg

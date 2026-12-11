@@ -72,7 +72,7 @@ DeviceType::CARDBUS_BRIDGE u8 <- 2
             @BSys::debugPrintSerial(" IRQ: ")
             @BSys::debugPrintSerial(@B::StringForU32(irq).string)
 
-            @BSys::debugPrintSerial("\n")
+            @BSys::debugPrintSerial("\r\n")
 
             p_device ptr<blob<Device>> <- Device(
                 busNum,

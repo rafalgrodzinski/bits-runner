@@ -13,11 +13,11 @@
         rep i u32, i < @Pci::instance.devices.count, i <- i + 1
             if Driver::Ac97::instance.init(@Pci::instance.devices.at(i).ptr<blob<@Pci::Device>>)
                 it.i_primary <- {Driver::Ac97::instance.ptr}
-                @BSys::debugPrintSerial("[AUDIO] Initialized AC'97\n")
+                @BSys::debugPrintSerial("[AUDIO] Initialized AC'97\r\n")
                 ret
             ;
         ;
         it.i_primary <- {it.driverNone.ptr}
-        @BSys::debugPrintSerial("[AUDIO] Initialized None\n")
+        @BSys::debugPrintSerial("[AUDIO] Initialized None\r\n")
     ;
 ;

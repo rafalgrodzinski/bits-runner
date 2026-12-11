@@ -150,9 +150,9 @@ Adapter::Vga::MODE_ID_640x480x4 u32 <- 0x00
         @BSys::debugPrintSerial("@")
         @BSys::debugPrintSerial(@B::StringForU32(p_mode.val.bpp).string)
         if p_mode.val.id = Adapter::Vga::MODE_ID_320x240x8
-            @BSys::debugPrintSerial(" HW_DB\n")
+            @BSys::debugPrintSerial(" HW_DB\r\n")
         else
-            @BSys::debugPrintSerial(" SF_DB\n")
+            @BSys::debugPrintSerial(" SF_DB\r\n")
         ;
 
         ret p_surface
