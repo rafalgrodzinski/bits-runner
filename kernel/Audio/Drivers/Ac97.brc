@@ -58,13 +58,14 @@ Driver::Ac97::instance blob<Driver::Ac97>
 
         // Initialize device
         @BSys::out32(it.regBase1 + Driver::Ac97::REG1_GLOBAL_CONTROL_32, 0b0000) // Set cold reset
+        rep ts u32 <- @BSys::getTimestampMs(), @BSys::getTimestampMs() < ts + 100:
         @BSys::out32(it.regBase1 + Driver::Ac97::REG1_GLOBAL_CONTROL_32, 0b0010) // Resume device
         rep ts u32 <- @BSys::getTimestampMs(), @BSys::getTimestampMs() < ts + 500 and not @BSys::in32(it.regBase0 + Driver::Ac97::REG1_GLOBAL_STATUS_32) &? 0x100: // Check if primary codec is ready for 500ms
-        if not @BSys::in32(it.regBase0 + Driver::Ac97::REG1_GLOBAL_STATUS_32) &? 0x100: ret false // Abort if primary codec not read
+        if not @BSys::in32(it.regBase1 + Driver::Ac97::REG1_GLOBAL_STATUS_32) &? 0x100: ret false // Abort if primary codec not read
 
         @BSys::out16(it.regBase0 + Driver::Ac97::REG0_RESET_CAPS_16, 1) // Reset NAM registers
-        rep ts u32 <- @BSys::getTimestampMs(), @BSys::getTimestampMs() < ts + 500 and not @BSys::in16(it.regBase0 + Driver::Ac97::REG0_POWER_DOWN_16) &? 0xf: // Check if device is ready for 500ms
-        if not @BSys::in16(it.regBase0 + Driver::Ac97::REG0_POWER_DOWN_16) &? 0xf: ret false // Abort if device not ready
+        rep ts u32 <- @BSys::getTimestampMs(), @BSys::getTimestampMs() < ts + 500 and not @BSys::in16(it.regBase0 + Driver::Ac97::REG0_POWER_DOWN_16) & 0xf = 0xf: // Check if device is ready for 500ms
+        if not @BSys::in16(it.regBase0 + Driver::Ac97::REG0_POWER_DOWN_16) & 0xf = 0xf: ret false // Abort if device not ready
     
         @BSys::out16(it.regBase0 + Driver::Ac97::REG0_AUX_VOLUME_16, 0) // Set max AUX volume & unmute
         @BSys::out16(it.regBase0 + Driver::Ac97::REG0_PCM_VOLUME_16, 0) // Set max PCM volume & unmute
