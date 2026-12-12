@@ -27,20 +27,34 @@ subclass: 0x01
 ## Registers
 ```sh
 BAR0 + 0x00 Reset/Caps (2 bytes) # Writing any value resets all the registers. Reading returns a list of capabilities
-BAR0 + 0x02 Master Volume (2 bytes)
+
+BAR0 + 0x02/0x04 Master/AUX Volume (2 bytes)
 0
-⋮  Right channel volume
+⋮  Right channel volume # 5 or 6 bits
 5
 6
 ⋮  0
 7
 8
-⋮  Left channel volume
+⋮  Left channel volume # 5 or 6 bits
 13
 14 0
 15 Mute
 
-BAR0 + 0x18 PCM Volume (2 bytes)
+BAR0 + 0x18 PCM Out Volume (2 bytes)
+0
+⋮  Right channel volume
+4
+5
+⋮  0
+7
+8
+⋮  Left channel volume
+12
+13
+⋮  0
+14
+15 Mute
 
 BAR0 + 0x26 Powerdown Control/Status (2 bytes)
 0  ADC ready
