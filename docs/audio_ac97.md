@@ -28,6 +28,18 @@ subclass: 0x01
 ```sh
 BAR0 + 0x00 Reset/Caps (2 bytes) # Writing any value resets all the registers. Reading returns a list of capabilities
 BAR0 + 0x02 Master Volume (2 bytes)
+0
+⋮  Right channel volume
+5
+6
+⋮  0
+7
+8
+⋮  Left channel volume
+13
+14 0
+15 Mute
+
 BAR0 + 0x18 PCM Volume (2 bytes)
 
 BAR0 + 0x26 Powerdown Control/Status (2 bytes)
@@ -52,7 +64,7 @@ NABM + 0x00 (4 bytes) # Physical address of buffer descriptors list
 ⋮ 0
 2
 3
-⋮ Base address # Physical base address of Buffer Descriptor List aligned to 4 bytes
+⋮ Base address # Physical base address of Buffer Descriptor List aligned to 8 bytes
 31
 
 NABM + 0x04 (1 byte) # Current descriptor entry index

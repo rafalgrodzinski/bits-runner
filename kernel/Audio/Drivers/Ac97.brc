@@ -36,9 +36,10 @@ Driver::Ac97::instance blob<Driver::Ac97>
 @ Driver::Ac97 blob: Audio
     regBase0 u16
     regBase1 u16
+    is6BitVolume bool
 
     buffers data<s16, 1920> // 48,000 * 0.01 * 2 * 2: 48kHz * 10ms * stereo * 2 buffers
-    bufferDescriptorsList data<blob_pack<Driver::Ac97::BufferDescriptorList>, 32>
+    p_bufferDescriptorsList ptr<data<blob_pack<Driver::Ac97::BufferDescriptorList>>>
 
     @ init fun: p_pciDevice ptr<blob<@Pci::Device>> -> bool
         // Check if the PCI device matches
@@ -56,15 +57,13 @@ Driver::Ac97::instance blob<Driver::Ac97>
         it.regBase1 <- (p_pciDevice.val.bar1 & 0xfffc).u16
 
         // Initialize device
-        @BSys::out32(it.regBase1 + Driver::Ac97::REG1_GLOBAL_CONTROL_32, 0b0000) // Set cold reset
-        rep ts u32 <- @BSys::getTimestampMs(), @BSys::getTimestampMs() < ts + 100:
         @BSys::out32(it.regBase1 + Driver::Ac97::REG1_GLOBAL_CONTROL_32, 0b0010) // Resume device
-        rep ts u32 <- @BSys::getTimestampMs(), @BSys::getTimestampMs() < ts + 500 and not @BSys::in32(it.regBase0 + Driver::Ac97::REG1_GLOBAL_STATUS_32) &? 0x100: // Check if primary codec is ready for 500ms
+        rep ts u32 <- @BSys::getTimestampMs(), @BSys::getTimestampMs() < ts + 500 and not @BSys::in32(it.regBase1 + Driver::Ac97::REG1_GLOBAL_STATUS_32) &? 0x100: // Check if primary codec is ready for 500ms
         if not @BSys::in32(it.regBase1 + Driver::Ac97::REG1_GLOBAL_STATUS_32) &? 0x100: ret false // Abort if primary codec not read
 
         @BSys::out16(it.regBase0 + Driver::Ac97::REG0_RESET_CAPS_16, 1) // Reset NAM registers
         rep ts u32 <- @BSys::getTimestampMs(), @BSys::getTimestampMs() < ts + 500 and not @BSys::in16(it.regBase0 + Driver::Ac97::REG0_POWER_DOWN_16) & 0xf = 0xf: // Check if device is ready for 500ms
-        if not @BSys::in16(it.regBase0 + Driver::Ac97::REG0_POWER_DOWN_16) & 0xf = 0xf: ret false // Abort if device not ready
+        if not @BSys::in16(it.regBase0 + Driver::Ac97::REG0_POWER_DOWN_16) &? 0xf: ret false // Abort if device not ready
     
         @BSys::out16(it.regBase0 + Driver::Ac97::REG0_AUX_VOLUME_16, 0) // Set max AUX volume & unmute
         @BSys::out16(it.regBase0 + Driver::Ac97::REG0_PCM_VOLUME_16, 0) // Set max PCM volume & unmute
@@ -194,9 +193,11 @@ Driver::Ac97::instance blob<Driver::Ac97>
         }
 
         // Setup descriptors list
-        rep i u32, i < it.bufferDescriptorsList.count, i <- i + 1
+        it.p_bufferDescriptorsList <- @BSys::memAllocAligned(blob_pack<Driver::Ac97::BufferDescriptorList>.size * 32, false, 8).ptr<data<blob_pack<Driver::Ac97::BufferDescriptorList>>>
+        if it.p_bufferDescriptorsList.vadr = 0: ret false
+        rep i u32, i < 32, i <- i + 1
             buffOffset u32 <- (i % 2) * 960
-            it.bufferDescriptorsList[i] <- {
+            it.p_bufferDescriptorsList.val[i] <- {
                 @Memory::PagingManager::ladrToPadr(it.buffers[buffOffset].adr).u32,
                 960,
                 0x8000
@@ -208,10 +209,20 @@ Driver::Ac97::instance blob<Driver::Ac97>
         rep ts u32 <- @BSys::getTimestampMs(), @BSys::getTimestampMs() < ts + 500 and @BSys::in8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_TRANSFER_CONTROL_8) &? 0b0010:
 
         // Point the physical address of the buffer descriptors list
-        @BSys::out32(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_BDL_PADR_32, @Memory::PagingManager::ladrToPadr(it.bufferDescriptorsList.adr).u32)
+        @BSys::out32(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_BDL_PADR_32, @Memory::PagingManager::ladrToPadr(it.p_bufferDescriptorsList.vadr).u32)
         @BSys::out8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_BDL_LAST_8, 0)
 
-        it.setVolume(100, 100)
+        // Check if we have 5 or 6 bit volume
+        @BSys::out16(it.regBase0 + Driver::Ac97::REG0_MASTER_VOLUME_16, 0b0010_0000_0010_0000)
+        if @BSys::in16(it.regBase0 + Driver::Ac97::REG0_MASTER_VOLUME_16) &? 0b0010_0000_0010_0000
+            it.is6BitVolume <- true
+            @BSys::debugPrintSerial("[AUDIO] 6 bit volume\r\n")
+        else
+            it.is6BitVolume <- false
+            @BSys::debugPrintSerial("[AUDIO] 5 bit volume\r\n")
+        ;
+
+        it.setVolume(20, 20)
 
         it.play()
 
@@ -224,7 +235,15 @@ Driver::Ac97::instance blob<Driver::Ac97>
             ret
         ;
 
-        @BSys::out16(it.regBase0 + Driver::Ac97::REG0_MASTER_VOLUME_16, 0x0000)
+        if leftPercent > 100: leftPercent <- 100
+        if rightPercent > 100: rightPercent <- 100
+
+        max u16 <- if it.is6BitVolume: 64 else: 32
+
+        left u16 <- (100 - leftPercent) * max / 100
+        right u16 <- (100 - rightPercent) * max / 100
+
+        @BSys::out16(it.regBase0 + Driver::Ac97::REG0_MASTER_VOLUME_16, left << 8 | right)
     ;
 
     @ play fun
@@ -232,17 +251,12 @@ Driver::Ac97::instance blob<Driver::Ac97>
     ;
 
     handleInterrupt fun
-        @BSys::debugPrintSerial("Int rec\r\n")
         // Check if last buffer entry, IOC, or FIFO error interrupt has been triggered
         handledInt u16 <- @BSys::in8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_STATUS_16) & 0b0001_1100
         if handledInt = 0: ret
 
         currentBufferIndex u8 <- @BSys::in8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_BDL_CURRENT_8)
         @BSys::out8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_BDL_LAST_8, (currentBufferIndex - 1) & 0x1f)
-
-        @BSys::debugPrintSerial("audio int ")
-        @BSys::debugPrintSerial(@B::StringForU32(currentBufferIndex).string)
-        @BSys::debugPrintSerial("\r\n")
 
         // Acknowledge the handled irq
         @BSys::out16(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_STATUS_16, handledInt)
