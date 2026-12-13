@@ -2,7 +2,7 @@
 
 @import B
 
-@ Adapter proto
+@ Device proto
     getModes fun -> blob<@B::Array, ptr<blob<Mode>>>
     getSurface fun: pMode ptr<blob<Mode>> -> ptr<blob<Surface>>
 
@@ -12,7 +12,7 @@
     //drawLine fun: x1 u32, y1 u32, x2 u32, y2 u32, color u32
 ;
 
-Adapter::getPixel8 fun: red u8, green u8, blue u8 -> u8
+Device::getPixel8 fun: red u8, green u8, blue u8 -> u8
     pixel u8
     pixel <- pixel | (red & 0b1110_0000)
     pixel <- pixel | ((green & 0b1110_0000) >> 3)
@@ -20,7 +20,7 @@ Adapter::getPixel8 fun: red u8, green u8, blue u8 -> u8
     ret pixel
 ;
 
-Adapter::getPixel16 fun: red u8, green u8, blue u8 -> u16
+Device::getPixel16 fun: red u8, green u8, blue u8 -> u16
     pixel u16
     pixel <- pixel | (red.u16 >> 3) << 11
     pixel <- pixel | (green.u16 >> 2) << 5
@@ -28,7 +28,7 @@ Adapter::getPixel16 fun: red u8, green u8, blue u8 -> u16
     ret pixel
 ;
 
-Adapter::getPixel32 fun: red u8, green u8, blue u8 -> u32
+Device::getPixel32 fun: red u8, green u8, blue u8 -> u32
     pixel u32
     pixel <- red << 16 | green << 8 | blue
     ret pixel

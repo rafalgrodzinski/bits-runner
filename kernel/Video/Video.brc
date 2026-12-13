@@ -6,30 +6,27 @@
 @ instance blob<Video>
 
 @ Video blob
-    @ primaryAdapter proto<Adapter>
+    @ primaryDevice proto<Device>
 
-    adapterSvga2 blob<Adapter::Svga2>
-    adapterVesa blob<Adapter::Vesa>
-    adapterVga blob<Adapter::Vga>
-    adapterNone blob<AdapterNone>
+    driverNone blob<Driver::None>
 
     @ init fun
         rep i u32, i < @Pci::instance.devices.count, i <- i + 1
-            if it.adapterSvga2.init(@Pci::instance.devices.at(i).ptr<blob<@Pci::Device>>)
-                it.primaryAdapter <- {it.adapterSvga2.ptr}
+            if Driver::Svga2::instance.init(@Pci::instance.devices.at(i).ptr<blob<@Pci::Device>>)
+                it.primaryDevice <- {Driver::Svga2::instance.ptr}
                 @BSys::debugPrintSerial("[VIDEO] Initialized VM SVGA II\r\n")
                 ret
             ;
         ;
 
-        if it.adapterVesa.init()
-            it.primaryAdapter <- {it.adapterVesa.ptr}
+        if Driver::Vesa::instance.init()
+            it.primaryDevice <- {Driver::Vesa::instance.ptr}
             @BSys::debugPrintSerial("[VIDEO] Initialized VESA\r\n")
-        else if it.adapterVga.init()
-            it.primaryAdapter <- {it.adapterVga.ptr}
+        else if Driver::Vga::instance.init()
+            it.primaryDevice <- {Driver::Vga::instance.ptr}
             @BSys::debugPrintSerial("[VIDEO] Initialized VGA\r\n")
         else
-            it.primaryAdapter <- {it.adapterNone.ptr}
+            it.primaryDevice <- {it.driverNone.ptr}
             @BSys::debugPrintSerial("[VIDEO] Initialized None\r\n")
         ;
     ;

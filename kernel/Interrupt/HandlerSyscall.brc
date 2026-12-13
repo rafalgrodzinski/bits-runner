@@ -111,11 +111,11 @@ HandlerSyscall::Audio::STOP u32 <- 0x701
                 modeId u32 <- arg0
 
                 // Try matching request mode id with the available ones
-                modes blob<@B::Array, ptr<blob<@Video::Mode>>> <- @Video::instance.primaryAdapter.getModes()
+                modes blob<@B::Array, ptr<blob<@Video::Mode>>> <- @Video::instance.primaryDevice.getModes()
                 rep i u32, i < modes.count, i <- i + 1
                     pMode ptr<blob<@Video::Mode>> <- modes.at(i).ptr<blob<@Video::Mode>>
                     if pMode.val.id = modeId
-                        pSurface ptr<blob<@Video::Surface>> <- @Video::instance.primaryAdapter.getSurface(pMode)
+                        pSurface ptr<blob<@Video::Surface>> <- @Video::instance.primaryDevice.getSurface(pMode)
                         ret pCurrentProcess.val.registerResource(category, pSurface.vadr)
                     ;
                 ;
@@ -222,11 +222,11 @@ HandlerSyscall::Audio::STOP u32 <- 0x701
             @Term::printCharacter(ebx.u8, ecx.u8)
         // Video
         else if eax = HandlerSyscall::Video::GET_MODES_COUNT
-            ret @Video::instance.primaryAdapter.getModes().count
+            ret @Video::instance.primaryDevice.getModes().count
         else if eax = HandlerSyscall::Video::GET_MODE_INFO
             pModeInfo ptr<data<u32>> <- ebx.a.ptr<data<u32>>
 
-            pMode ptr<blob<@Video::Mode>> <- @Video::instance.primaryAdapter.getModes().at(ecx).ptr<blob<@Video::Mode>>
+            pMode ptr<blob<@Video::Mode>> <- @Video::instance.primaryDevice.getModes().at(ecx).ptr<blob<@Video::Mode>>
             pModeInfo.val[0] <- pMode.val.id
             pModeInfo.val[1] <- pMode.val.width
             pModeInfo.val[2] <- pMode.val.height

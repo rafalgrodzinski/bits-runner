@@ -223,7 +223,7 @@ Driver::Ac97::instance blob<Driver::Ac97>
 
         it.setVolume(40, 40)
 
-        it.play()
+        //it.play()
 
         ret true
     ;

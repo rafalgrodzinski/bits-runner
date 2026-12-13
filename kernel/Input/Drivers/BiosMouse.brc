@@ -1,7 +1,6 @@
 @module Input
 
 @import BiosService
-@import B
 
 @ Driver::BiosMouse blob: DeviceMouse
     a_status a
