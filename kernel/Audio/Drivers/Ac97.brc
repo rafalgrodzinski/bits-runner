@@ -38,7 +38,7 @@ Driver::Ac97::instance blob<Driver::Ac97>
     regBase1 u16
     is6BitVolume bool
 
-    buffers data<s16, 1920> // 48,000 * 0.01 * 2 * 2: 48kHz * 10ms * stereo * 2 buffers
+    buffers data<s16, 480 * 2 * 2> // 48kHz * 10ms * stereo * 2 buffers
     p_bufferDescriptorsList ptr<data<blob_pack<Driver::Ac97::BufferDescriptorList>>>
 
     @ init fun: p_pciDevice ptr<blob<@Pci::Device>> -> bool
