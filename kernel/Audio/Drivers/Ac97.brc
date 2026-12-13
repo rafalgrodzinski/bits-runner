@@ -33,7 +33,7 @@ Driver::Ac97::BufferDescriptorList blob
 
 Driver::Ac97::instance blob<Driver::Ac97>
 
-@ Driver::Ac97 blob: Audio
+@ Driver::Ac97 blob: Device
     regBase0 u16
     regBase1 u16
     is6BitVolume bool

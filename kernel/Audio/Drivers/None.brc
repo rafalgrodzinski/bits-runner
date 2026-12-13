@@ -1,4 +1,4 @@
 @module Audio
 
-@ Driver::None blob: Audio
+@ Driver::None blob: Device
 ;

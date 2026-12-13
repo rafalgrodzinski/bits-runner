@@ -1,6 +1,6 @@
 @module Input
 
-@ KeyboardNone blob: Keyboard
+@ Driver::NoneKeyboard blob: DeviceKeyboard
     @ getCharacter fun -> u8
         ret 0
     ;

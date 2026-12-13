@@ -210,13 +210,13 @@ HandlerSyscall::Audio::STOP u32 <- 0x701
             ret 0
         // MARK: Input
         else if eax = HandlerSyscall::Input::KEYBOARD_GET_CHARACTER
-            ret @Input::instance.primaryKeyboard.getCharacter()
+            ret @Input::instance.primaryDeviceKeyboard.getCharacter()
         else if eax = HandlerSyscall::Input::MOUSE_GET_STATE
             pMouseState ptr<data<s32>> <- ebx.a.ptr<data<s32>>
-            pMouseState.val[0] <- @Input::instance.primaryMouse.getButonsState()
-            pMouseState.val[1] <- @Input::instance.primaryMouse.getDeltaX()
-            pMouseState.val[2] <- @Input::instance.primaryMouse.getDeltaY()
-            pMouseState.val[3] <- @Input::instance.primaryMouse.getDeltaZ()
+            pMouseState.val[0] <- @Input::instance.primaryDeviceMouse.getButonsState()
+            pMouseState.val[1] <- @Input::instance.primaryDeviceMouse.getDeltaX()
+            pMouseState.val[2] <- @Input::instance.primaryDeviceMouse.getDeltaY()
+            pMouseState.val[3] <- @Input::instance.primaryDeviceMouse.getDeltaZ()
         // Terminal
         else if eax = HandlerSyscall::Terminal::PRINT_CHARACTER
             @Term::printCharacter(ebx.u8, ecx.u8)

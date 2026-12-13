@@ -3,30 +3,30 @@
 @import BiosService
 @import B
 
-@ MouseBios blob: Mouse
-    aStatus a
+@ Driver::BiosMouse blob: DeviceMouse
+    a_status a
 
     @ init fun -> bool
-        it.aStatus <- @BiosService::Input::mouseInit()
-        ret it.aStatus != 0
+        it.a_status <- @BiosService::Input::mouseInit()
+        ret it.a_status != 0
     ;
 
     @ getButonsState fun -> u32
         @BiosService::Input::mouseUpdate()
-        ret it.aStatus.ptr<data<u32>>.val[0]
+        ret it.a_status.ptr<data<u32>>.val[0]
     ;
 
     @ getDeltaX fun -> s32
         @BiosService::Input::mouseUpdate()
-        x s32 <- it.aStatus.ptr<data<s32>>.val[1]
-        it.aStatus.ptr<data<u32>>.val[1] <- 0
+        x s32 <- it.a_status.ptr<data<s32>>.val[1]
+        it.a_status.ptr<data<u32>>.val[1] <- 0
         ret x
     ;
 
     @ getDeltaY fun -> s32
         @BiosService::Input::mouseUpdate()
-        y s32 <- it.aStatus.ptr<data<s32>>.val[2]
-        it.aStatus.ptr<data<u32>>.val[2] <- 0
+        y s32 <- it.a_status.ptr<data<s32>>.val[2]
+        it.a_status.ptr<data<u32>>.val[2] <- 0
         ret y
     ;
 

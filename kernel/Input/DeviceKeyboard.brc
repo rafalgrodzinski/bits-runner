@@ -1,5 +1,5 @@
 @module Input
 
-@ Keyboard proto
+@ DeviceKeyboard proto
     getCharacter fun -> u8
 ;
