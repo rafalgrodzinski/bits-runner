@@ -51,7 +51,8 @@ Driver::Ac97 blob: Device
     regBase1 u16
     is6BitVolume bool
 
-    buffer data<s16, 480 * 2 * 2> // 48kHz * 10ms * stereo * 2 buffers
+    //buffer data<s16, 480 * 2 * 2> // 48kHz * 10ms * stereo * 2 buffers
+    p_buffer ptr<data<s16>>
     p_bufferDescriptorsList ptr<data<blob_pack<Driver::Ac97::BufferDescriptorList>>>
 
     tracks blob<@B::Array, ptr<blob<Driver::Ac97::Track>>>
@@ -82,13 +83,15 @@ Driver::Ac97 blob: Device
     
         @BSys::out16(it.regBase0 + Driver::Ac97::REG0_PCM_VOLUME_16, 0x0808) // Set max PCM volume & unmute
 
-        // Setup descriptors list
+        // Setup buffer and descriptors list
+        it.p_buffer <- @BSys::memAllocAligned(s16.size * 480 * 2 * 2, false, 4).ptr<data<s16>>
+
         it.p_bufferDescriptorsList <- @BSys::memAllocAligned(blob_pack<Driver::Ac97::BufferDescriptorList>.size * 32, false, 8).ptr<data<blob_pack<Driver::Ac97::BufferDescriptorList>>>
         if it.p_bufferDescriptorsList.vadr = 0: ret false
         rep i u32, i < 32, i <- i + 1
             buffOffset u32 <- (i % 2) * 960
             it.p_bufferDescriptorsList.val[i] <- {
-                @Memory::PagingManager::ladrToPadr(it.buffer[buffOffset].adr).u32,
+                @Memory::PagingManager::ladrToPadr(it.p_buffer.val[buffOffset].adr).u32,
                 960,
                 0x8000
             }
@@ -122,13 +125,14 @@ Driver::Ac97 blob: Device
         handledInt u16 <- @BSys::in8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_STATUS_16) & 0b0001_1100
         if handledInt = 0: ret
 
-        // Make sure last index is always one step behind the current index
+        // Acknowledge the handled irq
+        @BSys::out16(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_STATUS_16, handledInt)
+
         currentBufferDescriptorIndex u8 <- @BSys::in8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_BDL_CURRENT_8)
-        @BSys::out8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_BDL_LAST_8, (currentBufferDescriptorIndex - 1) & 0x1f)
 
         // Fill in buffer data
-        bufferStartIndex u32 <- currentBufferDescriptorIndex % 2
-        rep i u32, i < 960, i <- i + 1: it.buffer[bufferStartIndex + i] <- 0
+        bufferStartIndex u32 <- if currentBufferDescriptorIndex % 2 = 0: 0 else: 960
+        rep i u32, i < 960, i <- i + 1: it.p_buffer.val[bufferStartIndex + i] <- 0
 
         rep iTrack u32, iTrack < it.tracks.count, iTrack <- iTrack + 1
             p_currentTrack ptr<blob<Driver::Ac97::Track>> <- it.tracks.at(iTrack).ptr<blob<Driver::Ac97::Track>>
@@ -136,7 +140,7 @@ Driver::Ac97 blob: Device
             samplesCount u32 <- p_currentTrack.val.framesCount * p_currentTrack.val.samplesPerFrame
             p_samples ptr<data<s16>> <- p_currentTrack.val.a_data.ptr<data<s16>>
             rep iSample u32, iSample < 960 and currentSample + iSample < samplesCount and p_currentTrack.val.isPlaying, iSample <- iSample + 1
-                it.buffer[bufferStartIndex + iSample] <- it.buffer[bufferStartIndex + iSample] + p_samples.val[currentSample + iSample]
+                it.p_buffer.val[bufferStartIndex + iSample] <- it.p_buffer.val[bufferStartIndex + iSample] + p_samples.val[currentSample + iSample]
             ;
             if p_currentTrack.val.isPlaying
                 p_currentTrack.val.currentFrame <- p_currentTrack.val.currentFrame + 480
@@ -144,8 +148,8 @@ Driver::Ac97 blob: Device
             ;
         ;
 
-        // Acknowledge the handled irq
-        @BSys::out16(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_STATUS_16, handledInt)
+        // Make sure last index is always one step behind the current index
+        @BSys::out8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_BDL_LAST_8, (currentBufferDescriptorIndex - 1) & 0x1f)
     ;
 
     // MARK: proto<Device>
