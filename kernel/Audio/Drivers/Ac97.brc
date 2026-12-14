@@ -33,7 +33,7 @@ Driver::Ac97::BufferDescriptorList blob
 
 Driver::Ac97::instance blob<Driver::Ac97>
 
-@ Driver::Ac97 blob: Device
+Driver::Ac97 blob: Device
     regBase0 u16
     regBase1 u16
     is6BitVolume bool
@@ -67,6 +67,59 @@ Driver::Ac97::instance blob<Driver::Ac97>
     
         @BSys::out16(it.regBase0 + Driver::Ac97::REG0_PCM_VOLUME_16, 0x0808) // Set max PCM volume & unmute
 
+        // Setup descriptors list
+        it.p_bufferDescriptorsList <- @BSys::memAllocAligned(blob_pack<Driver::Ac97::BufferDescriptorList>.size * 32, false, 8).ptr<data<blob_pack<Driver::Ac97::BufferDescriptorList>>>
+        if it.p_bufferDescriptorsList.vadr = 0: ret false
+        rep i u32, i < 32, i <- i + 1
+            buffOffset u32 <- (i % 2) * 960
+            it.p_bufferDescriptorsList.val[i] <- {
+                @Memory::PagingManager::ladrToPadr(it.buffers[buffOffset].adr).u32,
+                960,
+                0x8000
+            }
+        ;
+
+        // Reset NABM registers
+        @BSys::out8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_TRANSFER_CONTROL_8, 0b0000_0010)
+        rep ts u32 <- @BSys::getTimestampMs(), @BSys::getTimestampMs() < ts + 500 and @BSys::in8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_TRANSFER_CONTROL_8) &? 0b0010:
+
+        // Point the physical address of the buffer descriptors list
+        @BSys::out32(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_BDL_PADR_32, @Memory::PagingManager::ladrToPadr(it.p_bufferDescriptorsList.vadr).u32)
+        @BSys::out8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_BDL_LAST_8, 0)
+
+        // Check if we have 5 or 6 bit volume
+        @BSys::out16(it.regBase0 + Driver::Ac97::REG0_MASTER_VOLUME_16, 0b0010_0000_0010_0000)
+        if @BSys::in16(it.regBase0 + Driver::Ac97::REG0_MASTER_VOLUME_16) &? 0b0010_0000_0010_0000
+            it.is6BitVolume <- true
+            @BSys::debugPrintSerial("[AUDIO] 6 bit volume\r\n")
+        else
+            it.is6BitVolume <- false
+            @BSys::debugPrintSerial("[AUDIO] 5 bit volume\r\n")
+        ;
+
+        it.setVolume(50, 50)
+
+        ret true
+    ;
+
+    handleInterrupt fun
+        // Check if last buffer entry, IOC, or FIFO error interrupt has been triggered
+        handledInt u16 <- @BSys::in8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_STATUS_16) & 0b0001_1100
+        if handledInt = 0: ret
+
+        currentBufferIndex u8 <- @BSys::in8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_BDL_CURRENT_8)
+        @BSys::out8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_BDL_LAST_8, (currentBufferIndex - 1) & 0x1f)
+
+        // Acknowledge the handled irq
+        @BSys::out16(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_STATUS_16, handledInt)
+    ;
+
+    // MARK: proto<Device>
+    @ getTrack fun: samplesCount u32, sampleRate u32, bitDepth u32, a_data a -> u32
+        ret 0
+    ;
+
+    @ playTrack fun: resourceId u32
         // Test
         it.buffers <- {
             6000, 0, 6000, 3061, 6000, 5657, 6000, 7391, 6000, 8000, 6000, 7391, 6000, 5657, 6000, 3061,
@@ -191,41 +244,11 @@ Driver::Ac97::instance blob<Driver::Ac97>
             -6000, 0, -6000, -3061, -6000, -5657, -6000, -7391, -6000, -8000, -6000, -7391, -6000, -5657, -6000, -3061
         }
 
-        // Setup descriptors list
-        it.p_bufferDescriptorsList <- @BSys::memAllocAligned(blob_pack<Driver::Ac97::BufferDescriptorList>.size * 32, false, 8).ptr<data<blob_pack<Driver::Ac97::BufferDescriptorList>>>
-        if it.p_bufferDescriptorsList.vadr = 0: ret false
-        rep i u32, i < 32, i <- i + 1
-            buffOffset u32 <- (i % 2) * 960
-            it.p_bufferDescriptorsList.val[i] <- {
-                @Memory::PagingManager::ladrToPadr(it.buffers[buffOffset].adr).u32,
-                960,
-                0x8000
-            }
-        ;
+        @BSys::out8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_TRANSFER_CONTROL_8, 0b0001_0001)
+    ;
 
-        // Reset NABM registers
-        @BSys::out8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_TRANSFER_CONTROL_8, 0b0000_0010)
-        rep ts u32 <- @BSys::getTimestampMs(), @BSys::getTimestampMs() < ts + 500 and @BSys::in8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_TRANSFER_CONTROL_8) &? 0b0010:
-
-        // Point the physical address of the buffer descriptors list
-        @BSys::out32(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_BDL_PADR_32, @Memory::PagingManager::ladrToPadr(it.p_bufferDescriptorsList.vadr).u32)
-        @BSys::out8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_BDL_LAST_8, 0)
-
-        // Check if we have 5 or 6 bit volume
-        @BSys::out16(it.regBase0 + Driver::Ac97::REG0_MASTER_VOLUME_16, 0b0010_0000_0010_0000)
-        if @BSys::in16(it.regBase0 + Driver::Ac97::REG0_MASTER_VOLUME_16) &? 0b0010_0000_0010_0000
-            it.is6BitVolume <- true
-            @BSys::debugPrintSerial("[AUDIO] 6 bit volume\r\n")
-        else
-            it.is6BitVolume <- false
-            @BSys::debugPrintSerial("[AUDIO] 5 bit volume\r\n")
-        ;
-
-        it.setVolume(40, 40)
-
-        //it.play()
-
-        ret true
+    @ pauseTrack fun: resourceId u32
+        @BSys::out8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_TRANSFER_CONTROL_8, 0b0000_0000)
     ;
 
     @ setVolume fun: leftPercent u32, rightPercent u32
@@ -247,22 +270,6 @@ Driver::Ac97::instance blob<Driver::Ac97>
 
         @BSys::out16(it.regBase0 + Driver::Ac97::REG0_MASTER_VOLUME_16, volume)
         @BSys::out16(it.regBase0 + Driver::Ac97::REG0_AUX_VOLUME_16, volume)
-    ;
-
-    @ play fun
-        @BSys::out8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_TRANSFER_CONTROL_8, 0b0001_0001)
-    ;
-
-    handleInterrupt fun
-        // Check if last buffer entry, IOC, or FIFO error interrupt has been triggered
-        handledInt u16 <- @BSys::in8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_STATUS_16) & 0b0001_1100
-        if handledInt = 0: ret
-
-        currentBufferIndex u8 <- @BSys::in8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_BDL_CURRENT_8)
-        @BSys::out8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_BDL_LAST_8, (currentBufferIndex - 1) & 0x1f)
-
-        // Acknowledge the handled irq
-        @BSys::out16(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_STATUS_16, handledInt)
     ;
 ;
 

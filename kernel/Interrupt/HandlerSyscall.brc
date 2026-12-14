@@ -10,6 +10,7 @@
 @import Video
 @import Input
 @import Pci
+@import Audio
 
 // System
 HandlerSyscall::System::REBOOT u32 <- 0x000
@@ -61,6 +62,10 @@ HandlerSyscall::Video::DRAW_BITMAP u32 <- 0x623
 // Audio
 HandlerSyscall::Audio::PLAY u32 <- 0x700
 HandlerSyscall::Audio::STOP u32 <- 0x701
+HandlerSyscall::Audio::GRAB_RESOURCE_TRACK u32 <- 0x710
+HandlerSyscall::Audio::PLAY_TRACK u32 <- 0x711
+HandlerSyscall::Audio::PAUSE_TRACK u32 <- 0x712
+HandlerSyscall::Audio::SET_VOLUME u32 <- 0x713
 
 @ HandlerSyscall blob
     handle fun: eax u32, ebx u32, ecx u32, edx u32, esi u32, edi u32 -> u32
@@ -220,7 +225,7 @@ HandlerSyscall::Audio::STOP u32 <- 0x701
         // Terminal
         else if eax = HandlerSyscall::Terminal::PRINT_CHARACTER
             @Term::printCharacter(ebx.u8, ecx.u8)
-        // Video
+        // MARK: Video
         else if eax = HandlerSyscall::Video::GET_MODES_COUNT
             ret @Video::instance.primaryDevice.getModes().count
         else if eax = HandlerSyscall::Video::GET_MODE_INFO
@@ -286,11 +291,28 @@ HandlerSyscall::Audio::STOP u32 <- 0x701
             height u32 <- edx & 0xffff
 
             pSurface.val.drawBitmap(x, y, width, height, esi, edi.a)
-        // Audio
+        // MARK: Audio
         else if eax = HandlerSyscall::Audio::PLAY
             @Devices::Audio::Speaker::instance.play(ebx, ecx)
         else if eax = HandlerSyscall::Audio::STOP
             @Devices::Audio::Speaker::instance.stop()
+        else if eax = HandlerSyscall::Audio::GRAB_RESOURCE_TRACK
+            samplesCount u32 <- ebx
+            sampleRate u32 <- ecx
+            bitDepth u32 <- edx
+            a_data a <- esi.a
+            resourceId u32 <- @Audio::instance.primaryDevice.getTrack(samplesCount, sampleRate, bitDepth, a_data)
+            ret resourceId
+        else if eax = HandlerSyscall::Audio::PLAY_TRACK
+            resourceId u32 <- ebx
+            @Audio::instance.primaryDevice.playTrack(resourceId)
+        else if eax = HandlerSyscall::Audio::PAUSE_TRACK
+            resourceId u32 <- ebx
+            @Audio::instance.primaryDevice.pauseTrack(resourceId)
+        else if eax = HandlerSyscall::Audio::SET_VOLUME
+            leftPercent u32 <- ebx
+            rightPercent u32 <- ecx
+            @Audio::instance.primaryDevice.setVolume(leftPercent, rightPercent)
         ;
 
         ret 0

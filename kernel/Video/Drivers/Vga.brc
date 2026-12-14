@@ -53,7 +53,7 @@ Driver::Vga::instance blob<Driver::Vga>
         ret pixel
     ;
 
-    // MARK: proto<Adapter>
+    // MARK: proto<Device>
     @ getModes fun -> blob<@B::Array, ptr<blob<Mode>>>
         modes blob<@B::Array, ptr<blob<Mode>>>
 
