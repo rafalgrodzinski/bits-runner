@@ -87,6 +87,7 @@ cp vdemo.bin "${FDD_MOUNT_POINT}/apps/" &&
 cp apps/vdemo/kumako.bmp "${FDD_MOUNT_POINT}/apps/" &&
 cp fire.bin "${FDD_MOUNT_POINT}/apps/" &&
 cp dummy.bin "${FDD_MOUNT_POINT}/apps/" &&
+cp apps/tune.raw "${FDD_MOUNT_POINT}/TUNE.RAW" &&
 cp LICENSE "${FDD_MOUNT_POINT}/LIC.TXT" &&
 
 hdiutil eject "${FDD_MOUNT_POINT}"
@@ -127,6 +128,7 @@ cp vdemo.bin "${HDD_MOUNT_POINT}/apps/" &&
 cp apps/vdemo/kumako.bmp "${HDD_MOUNT_POINT}/apps/" &&
 cp fire.bin "${HDD_MOUNT_POINT}/apps/" &&
 cp dummy.bin "${HDD_MOUNT_POINT}/apps/" &&
+cp apps/tune.raw "${HDD_MOUNT_POINT}/TUNE.RAW" &&
 cp LICENSE "${HDD_MOUNT_POINT}/LIC.TXT" &&
 
 hdiutil eject "${DISK_HDD}" &&
@@ -144,6 +146,7 @@ cp vdemo.bin "${HDD_MOUNT_POINT}/apps/" &&
 cp apps/vdemo/kumako.bmp "${HDD_MOUNT_POINT}/apps/" &&
 cp fire.bin "${HDD_MOUNT_POINT}/apps/" &&
 cp dummy.bin "${HDD_MOUNT_POINT}/apps/" &&
+cp apps/tune.raw "${HDD_MOUNT_POINT}/TUNE.RAW" &&
 cp LICENSE "${HDD_MOUNT_POINT}/LIC.TXT" &&
 
 hdiutil eject "${DISK_HDD}" &&

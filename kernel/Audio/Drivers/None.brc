@@ -1,14 +1,14 @@
 @module Audio
 
 Driver::None blob: Device
-    @ getTrack fun: samplesCount u32, sampleRate u32, bitDepth u32, a_data a -> u32
-        ret 0
+    @ getTrack fun: samplesCount u32, sampleRate u32, bitDepth u32, a_data a -> ptr<blob<Track>>
+        ret {0}
     ;
 
-    @ playTrack fun: resourceId u32
+    @ playTrack fun: p_track ptr<blob<Track>>
     ;
 
-    @ pauseTrack fun: resourceId u32
+    @ pauseTrack fun: p_track ptr<blob<Track>>
     ;
 
     @ setVolume fun: leftPercent u32, rightPercent u32

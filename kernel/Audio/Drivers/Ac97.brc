@@ -115,11 +115,11 @@ Driver::Ac97 blob: Device
     ;
 
     // MARK: proto<Device>
-    @ getTrack fun: samplesCount u32, sampleRate u32, bitDepth u32, a_data a -> u32
-        ret 0
+    @ getTrack fun: samplesCount u32, sampleRate u32, bitDepth u32, a_data a -> ptr<blob<Track>>
+        ret {0}
     ;
 
-    @ playTrack fun: resourceId u32
+    @ playTrack fun: p_track ptr<blob<Track>>
         // Test
         it.buffers <- {
             6000, 0, 6000, 3061, 6000, 5657, 6000, 7391, 6000, 8000, 6000, 7391, 6000, 5657, 6000, 3061,
@@ -247,7 +247,7 @@ Driver::Ac97 blob: Device
         @BSys::out8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_TRANSFER_CONTROL_8, 0b0001_0001)
     ;
 
-    @ pauseTrack fun: resourceId u32
+    @ pauseTrack fun: p_track ptr<blob<Track>>
         @BSys::out8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_TRANSFER_CONTROL_8, 0b0000_0000)
     ;
 

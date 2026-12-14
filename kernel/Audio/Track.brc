@@ -1,0 +1,27 @@
+@module Audio
+
+@ Track blob
+    device proto<Device>
+
+    @ init fun: device proto<Device>
+        it.device <- device
+    ;
+
+    @ play fun
+        if it.device.vadr = 0: ret
+        //it.device.playTrack(it.ptr)
+    ;
+
+    @ pause fun
+        if it.device.vadr = 0: ret
+        it.device.pauseTrack(it.ptr)
+    ;
+;
+
+@ Track fun: device proto<Device> -> ptr<blob<Track>>
+    p_track ptr<blob<Track>> <- @BSys::memAlloc(blob<Track>.size).ptr<blob<Track>>
+    if p_track.vadr = 0: ret {0}
+
+    p_track.val.init(device)
+    ret p_track
+;
