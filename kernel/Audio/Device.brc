@@ -1,7 +1,7 @@
 @module Audio
 
 @ Device proto
-    getTrack fun: samplesCount u32, sampleRate u32, bitDepth u32, a_data a -> ptr<blob<Track>>
+    getTrack fun: framesCount u32, framesRate u32, samplesPerFrame u32, bitDepth u32, a_data a -> ptr<blob<Track>>
     playTrack fun: p_track ptr<blob<Track>>
     pauseTrack fun: p_track ptr<blob<Track>>
     setVolume fun: leftPercent u32, rightPercent u32

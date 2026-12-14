@@ -298,15 +298,16 @@ HandlerSyscall::Audio::SET_VOLUME u32 <- 0x713
         else if eax = HandlerSyscall::Audio::STOP
             @Devices::Audio::Speaker::instance.stop()
         else if eax = HandlerSyscall::Audio::GRAB_RESOURCE_TRACK
-            samplesCount u32 <- ebx
-            sampleRate u32 <- ecx
-            bitDepth u32 <- edx
-            a_data a <- esi.a
+            framesCount u32 <- ebx
+            framesRate u32 <- ecx
+            samplesPerFrame u32 <- edx
+            bitDepth u32 <- esi
+            a_data a <- edi.a
 
             p_currentProcess ptr<blob<@Dispatch::Process>> <- @Dispatch::Dispatcher::instance.getCurrentProcess()
             if p_currentProcess.vadr = 0: ret 0
 
-            p_track ptr<blob<@Audio::Track>> <- @Audio::instance.primaryDevice.getTrack(samplesCount, sampleRate, bitDepth, a_data)
+            p_track ptr<blob<@Audio::Track>> <- @Audio::instance.primaryDevice.getTrack(framesCount, framesRate, samplesPerFrame, bitDepth, a_data)
             if p_track.vadr = 0: ret 0
 
             ret p_currentProcess.val.registerResource(HandlerSyscall::System::ResourceCategory::AUDIO_TRACK, p_track.vadr)

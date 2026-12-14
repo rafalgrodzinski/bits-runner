@@ -2,14 +2,16 @@
 
 @ Track blob
     device proto<Device>
+    @ id u32
 
-    @ init fun: device proto<Device>
+    @ init fun: device proto<Device>, id u32
         it.device <- device
+        it.id <- id
     ;
 
     @ play fun
         if it.device.vadr = 0: ret
-        //it.device.playTrack(it.ptr)
+        it.device.playTrack(it.ptr)
     ;
 
     @ pause fun
@@ -18,10 +20,10 @@
     ;
 ;
 
-@ Track fun: device proto<Device> -> ptr<blob<Track>>
+@ Track fun: device proto<Device>, id u32 -> ptr<blob<Track>>
     p_track ptr<blob<Track>> <- @BSys::memAlloc(blob<Track>.size).ptr<blob<Track>>
     if p_track.vadr = 0: ret {0}
 
-    p_track.val.init(device)
+    p_track.val.init(device, id)
     ret p_track
 ;

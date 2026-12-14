@@ -1,5 +1,6 @@
 @module Audio
 
+@import B
 @import BSys
 @import Interrupt
 @import Memory
@@ -27,8 +28,20 @@ Driver::Ac97::REG1_NABM_PCM_OUT_TRANSFER_CONTROL_8 u16 <- 0x10 + 0x0b // Transfe
 
 Driver::Ac97::BufferDescriptorList blob
     address u32
-    samplesCout u16
+    samplesCount u16
     flags u16
+;
+
+Driver::Ac97::Track blob
+    @ id u32
+    @ isPlaying bool
+    @ currentFrame u32
+
+    @ framesCount u32
+    @ framesRate u32
+    @ samplesPerFrame u32
+    @ bitDepth u32
+    @ a_data a
 ;
 
 Driver::Ac97::instance blob<Driver::Ac97>
@@ -38,8 +51,10 @@ Driver::Ac97 blob: Device
     regBase1 u16
     is6BitVolume bool
 
-    buffers data<s16, 480 * 2 * 2> // 48kHz * 10ms * stereo * 2 buffers
+    buffer data<s16, 480 * 2 * 2> // 48kHz * 10ms * stereo * 2 buffers
     p_bufferDescriptorsList ptr<data<blob_pack<Driver::Ac97::BufferDescriptorList>>>
+
+    tracks blob<@B::Array, ptr<blob<Driver::Ac97::Track>>>
 
     @ init fun: p_pciDevice ptr<blob<@Pci::Device>> -> bool
         // Check if the PCI device matches
@@ -73,7 +88,7 @@ Driver::Ac97 blob: Device
         rep i u32, i < 32, i <- i + 1
             buffOffset u32 <- (i % 2) * 960
             it.p_bufferDescriptorsList.val[i] <- {
-                @Memory::PagingManager::ladrToPadr(it.buffers[buffOffset].adr).u32,
+                @Memory::PagingManager::ladrToPadr(it.buffer[buffOffset].adr).u32,
                 960,
                 0x8000
             }
@@ -107,21 +122,55 @@ Driver::Ac97 blob: Device
         handledInt u16 <- @BSys::in8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_STATUS_16) & 0b0001_1100
         if handledInt = 0: ret
 
-        currentBufferIndex u8 <- @BSys::in8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_BDL_CURRENT_8)
-        @BSys::out8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_BDL_LAST_8, (currentBufferIndex - 1) & 0x1f)
+        // Make sure last index is always one step behind the current index
+        currentBufferDescriptorIndex u8 <- @BSys::in8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_BDL_CURRENT_8)
+        @BSys::out8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_BDL_LAST_8, (currentBufferDescriptorIndex - 1) & 0x1f)
+
+        // Fill in buffer data
+        bufferStartIndex u32 <- currentBufferDescriptorIndex % 2
+        rep i u32, i < 960, i <- i + 1: it.buffer[bufferStartIndex + i] <- 0
+
+        rep iTrack u32, iTrack < it.tracks.count, iTrack <- iTrack + 1
+            p_currentTrack ptr<blob<Driver::Ac97::Track>> <- it.tracks.at(iTrack).ptr<blob<Driver::Ac97::Track>>
+            currentSample u32 <- p_currentTrack.val.currentFrame * p_currentTrack.val.samplesPerFrame
+            samplesCount u32 <- p_currentTrack.val.framesCount * p_currentTrack.val.samplesPerFrame
+            p_samples ptr<data<s16>> <- p_currentTrack.val.a_data.ptr<data<s16>>
+            rep iSample u32, iSample < 960 and currentSample + iSample < samplesCount and p_currentTrack.val.isPlaying, iSample <- iSample + 1
+                it.buffer[bufferStartIndex + iSample] <- it.buffer[bufferStartIndex + iSample] + p_samples.val[currentSample + iSample]
+            ;
+            if p_currentTrack.val.isPlaying
+                p_currentTrack.val.currentFrame <- p_currentTrack.val.currentFrame + 480
+                if p_currentTrack.val.currentFrame > p_currentTrack.val.framesCount: p_currentTrack.val.currentFrame <- 0
+            ;
+        ;
 
         // Acknowledge the handled irq
         @BSys::out16(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_STATUS_16, handledInt)
     ;
 
     // MARK: proto<Device>
-    @ getTrack fun: samplesCount u32, sampleRate u32, bitDepth u32, a_data a -> ptr<blob<Track>>
-        ret {0}
+    @ getTrack fun: framesCount u32, framesRate u32, samplesPerFrame u32, bitDepth u32, a_data a -> ptr<blob<Track>>
+        p_track ptr<blob<Driver::Ac97::Track>> <- @BSys::memAlloc(blob<Driver::Ac97::Track>.size).ptr<blob<Driver::Ac97::Track>>
+        if p_track.vadr = 0: ret {0}
+
+        p_track.val.id <- a_data.u32
+        p_track.val.isPlaying <- false
+        p_track.val.currentFrame <- 0
+
+        p_track.val.framesCount <- framesCount
+        p_track.val.framesRate <- framesRate
+        p_track.val.samplesPerFrame <- samplesPerFrame
+        p_track.val.bitDepth <- bitDepth
+        p_track.val.a_data <- a_data
+
+        it.tracks.push(p_track)
+
+        ret Track({it.ptr}, a_data.u32)
     ;
 
     @ playTrack fun: p_track ptr<blob<Track>>
         // Test
-        it.buffers <- {
+        /*it.buffers <- {
             6000, 0, 6000, 3061, 6000, 5657, 6000, 7391, 6000, 8000, 6000, 7391, 6000, 5657, 6000, 3061,
             6000, 0, 6000, -3061, 6000, -5657, 6000, -7391, 6000, -8000, 6000, -7391, 6000, -5657, 6000, -3061,
             6000, 0, 6000, 3061, 6000, 5657, 6000, 7391, 6000, 8000, 6000, 7391, 6000, 5657, 6000, 3061,
@@ -242,13 +291,33 @@ Driver::Ac97 blob: Device
             -6000, 0, -6000, -3061, -6000, -5657, -6000, -7391, -6000, -8000, -6000, -7391, -6000, -5657, -6000, -3061,
             -6000, 0, -6000, 3061, -6000, 5657, -6000, 7391, -6000, 8000, -6000, 7391, -6000, 5657, -6000, 3061,
             -6000, 0, -6000, -3061, -6000, -5657, -6000, -7391, -6000, -8000, -6000, -7391, -6000, -5657, -6000, -3061
-        }
+        }*/
 
+        hasPlayed bool
+
+        rep i u32, i < it.tracks.count and not hasPlayed, i <- i + 1
+            if it.tracks.at(i).ptr<blob<Driver::Ac97::Track>>.val.id = p_track.val.id
+                it.tracks.at(i).ptr<blob<Driver::Ac97::Track>>.val.isPlaying <- true
+                hasPlayed <- true
+            ;
+        ;
+
+        if not hasPlayed: ret
+
+        // Do nothing if already transfering data
+        if @BSys::in8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_TRANSFER_CONTROL_8) &? 1: ret
+
+        // Otherwise start transfering data
         @BSys::out8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_TRANSFER_CONTROL_8, 0b0001_0001)
     ;
 
     @ pauseTrack fun: p_track ptr<blob<Track>>
-        @BSys::out8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_TRANSFER_CONTROL_8, 0b0000_0000)
+        rep i u32, i < it.tracks.count, i <- i + 1
+            if it.tracks.at(i).ptr<blob<Driver::Ac97::Track>>.val.id = p_track.val.id
+                it.tracks.at(i).ptr<blob<Driver::Ac97::Track>>.val.isPlaying <- false
+                ret
+            ;
+        ;
     ;
 
     @ setVolume fun: leftPercent u32, rightPercent u32
