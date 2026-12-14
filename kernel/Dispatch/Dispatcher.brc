@@ -152,6 +152,8 @@ Dispatcher::tss blob<Tss>
     ;
 
     @ yield fun
+        if it.processes.count = 0: ret
+
         // Check if current process is sleeping
         if it.currentProcessIndex < it.processes.count
             if it.processes.at(it.currentProcessIndex).ptr<blob<Process>>.val.state = Process::State::SLEEPING: ret

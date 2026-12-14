@@ -37,12 +37,11 @@
     @Audio::instance.init()
     @B::String("All ready, welcome to Bits Runner!\n").printlnColor(@B::String::FOREGROUND_GREEN)
 
-    /*
     // Start shell
     @Dispatch::Dispatcher::instance.createProcessFromFsNode(
         @Storage::instance.bootFilesystem.getEntry(@B::String("/APPS/SHELL.BIN"))
     )
-    */
+
     p_fsNode ptr<blob<@Storage::Entry>> <- @Storage::instance.bootFilesystem.getEntry(@B::String("/TUNE.RAW"))
     a_fileBuffer a <- @BSys::memAlloc(p_fsNode.val.fileSize)
     p_fsNode.val.read(0, p_fsNode.val.fileSize, a_fileBuffer)
