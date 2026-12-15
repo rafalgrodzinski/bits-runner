@@ -70,6 +70,8 @@ HandlerSyscall::Audio::SET_VOLUME u32 <- 0x713
 
 @ HandlerSyscall blob
     handle fun: eax u32, ebx u32, ecx u32, edx u32, esi u32, edi u32 -> u32
+        @BSys::enableInterrupts()
+
         // MARK: System
         if eax = HandlerSyscall::System::REBOOT
             @BiosService::reboot()
