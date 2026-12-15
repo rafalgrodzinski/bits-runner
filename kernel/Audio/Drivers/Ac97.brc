@@ -26,6 +26,10 @@ Driver::Ac97::REG1_NABM_PCM_OUT_BDL_LAST_8 u16 <- 0x10 + 0x05 // Index of the la
 Driver::Ac97::REG1_NABM_PCM_OUT_STATUS_16 u16 <- 0x10 + 0x06 // Status of data transfer
 Driver::Ac97::REG1_NABM_PCM_OUT_TRANSFER_CONTROL_8 u16 <- 0x10 + 0x0b // Transfer control
 
+Driver::Ac97::BUFFERS_COUNT u32 <- 4
+Driver::Ac97::SAMPLES_PER_BUFFER u32 <- 240 * 2 // 240kHz * 10ms * stereo
+Driver::Ac97::BYTES_PER_SAMPLE u32 <- s16.size
+
 Driver::Ac97::BufferDescriptorList blob
     address u32
     samplesCount u16
@@ -51,9 +55,9 @@ Driver::Ac97 blob: Device
     regBase1 u16
     is6BitVolume bool
 
-    //buffer data<s16, 480 * 2 * 2> // 48kHz * 10ms * stereo * 2 buffers
     p_buffer ptr<data<s16>>
     p_bufferDescriptorsList ptr<data<blob_pack<Driver::Ac97::BufferDescriptorList>>>
+    lastFilledBufferIndex u32
 
     tracks blob<@B::Array, ptr<blob<Driver::Ac97::Track>>>
 
@@ -84,12 +88,13 @@ Driver::Ac97 blob: Device
         @BSys::out16(it.regBase0 + Driver::Ac97::REG0_PCM_VOLUME_16, 0x0808) // Set max PCM volume & unmute
 
         // Setup buffer and descriptors list
-        it.p_buffer <- @BSys::memAllocAligned(s16.size * 480 * 2 * 2, false, 4).ptr<data<s16>>
+        it.p_buffer <- @BSys::memAllocAligned(Driver::Ac97::BUFFERS_COUNT * Driver::Ac97::SAMPLES_PER_BUFFER * Driver::Ac97::BYTES_PER_SAMPLE, false, 4).ptr<data<s16>>
+        if it.p_buffer.vadr = 0: ret false
 
         it.p_bufferDescriptorsList <- @BSys::memAllocAligned(blob_pack<Driver::Ac97::BufferDescriptorList>.size * 32, false, 8).ptr<data<blob_pack<Driver::Ac97::BufferDescriptorList>>>
         if it.p_bufferDescriptorsList.vadr = 0: ret false
         rep i u32, i < 32, i <- i + 1
-            buffOffset u32 <- (i % 2) * 960
+            buffOffset u32 <- (i % Driver::Ac97::BUFFERS_COUNT) * Driver::Ac97::SAMPLES_PER_BUFFER * Driver::Ac97::BYTES_PER_SAMPLE
             it.p_bufferDescriptorsList.val[i] <- {
                 @Memory::PagingManager::ladrToPadr(it.p_buffer.val[buffOffset].adr).u32,
                 960,
@@ -131,22 +136,43 @@ Driver::Ac97 blob: Device
         currentBufferDescriptorIndex u8 <- @BSys::in8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_BDL_CURRENT_8)
 
         // Fill in buffer data
-        bufferStartIndex u32 <- if currentBufferDescriptorIndex % 2 = 0: 960 else: 0
-        rep i u32, i < 960, i <- i + 1: it.p_buffer.val[bufferStartIndex + i] <- 0
+        currentBufferIndex u32 <- (currentBufferDescriptorIndex + 1) % Driver::Ac97::BUFFERS_COUNT
 
-        rep iTrack u32, iTrack < it.tracks.count, iTrack <- iTrack + 1
-            p_currentTrack ptr<blob<Driver::Ac97::Track>> <- it.tracks.at(iTrack).ptr<blob<Driver::Ac97::Track>>
-            currentSample u32 <- p_currentTrack.val.currentFrame * p_currentTrack.val.samplesPerFrame
-            samplesCount u32 <- p_currentTrack.val.framesCount * p_currentTrack.val.samplesPerFrame
-            p_samples ptr<data<s16>> <- p_currentTrack.val.a_data.ptr<data<s16>>
-            rep iSample u32, iSample < 960 and currentSample + iSample < samplesCount and p_currentTrack.val.isPlaying, iSample <- iSample + 1
-                it.p_buffer.val[bufferStartIndex + iSample] <- it.p_buffer.val[bufferStartIndex + iSample] + p_samples.val[currentSample + iSample]
+        // For each buffer
+        rep iBuffer u32 <- it.lastFilledBufferIndex, iBuffer != currentBufferIndex, iBuffer <- (iBuffer + 1) & 0x1f
+            bufferOffset u32 <- iBuffer * Driver::Ac97::SAMPLES_PER_BUFFER
+
+            // For each sample
+            rep iSample u32, iSample < Driver::Ac97::SAMPLES_PER_BUFFER, iSample <- iSample + 1
+                sample s32
+
+                // For each track accumulate samples
+                rep iTrack u32, iTrack < it.tracks.count, iTrack <- iTrack + 1
+                    p_track ptr<blob<Driver::Ac97::Track>> <- it.tracks.at(iTrack).ptr<blob<Driver::Ac97::Track>>
+                    iTrackSample u32 <- (p_track.val.currentFrame * p_track.val.samplesPerFrame) + (p_track.val.framesRate / 24_000) * iSample * (p_track.val.samplesPerFrame / 2)
+                    if p_track.val.isPlaying and iTrackSample < (p_track.val.framesCount * p_track.val.samplesPerFrame)
+                        p_samples ptr<data<s16>> <- p_track.val.a_data.ptr<data<s16>>
+                        sample <- sample + p_samples.val[iTrackSample]
+                    ;
+                ;
+
+                // And then update the buffer
+                it.p_buffer.val[bufferOffset + iSample] <- sample.s16
             ;
-            if p_currentTrack.val.isPlaying
-                p_currentTrack.val.currentFrame <- p_currentTrack.val.currentFrame + 480
-                if p_currentTrack.val.currentFrame > p_currentTrack.val.framesCount: p_currentTrack.val.currentFrame <- 0
+
+            // Update current frame for each playing track
+            rep iTrack u32, iTrack < it.tracks.count, iTrack <- iTrack + 1
+                p_track ptr<blob<Driver::Ac97::Track>> <- it.tracks.at(iTrack).ptr<blob<Driver::Ac97::Track>>
+                if p_track.val.isPlaying
+                    p_track.val.currentFrame <- p_track.val.currentFrame + Driver::Ac97::SAMPLES_PER_BUFFER / 2
+                    if p_track.val.currentFrame >= p_track.val.framesCount
+                        p_track.val.currentFrame <- 0
+                    ;
+                ;
             ;
         ;
+
+        it.lastFilledBufferIndex <- (currentBufferIndex - 1) & 0x1f
 
         // Make sure last index is always one step behind the current index
         @BSys::out8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_BDL_LAST_8, (currentBufferDescriptorIndex - 1) & 0x1f)
