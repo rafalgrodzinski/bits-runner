@@ -1,0 +1,35 @@
+@module BR
+
+@import B
+@import BSys
+@import Syscall
+
+@ Audio blob
+    @ resourceId u32
+
+    @ play fun
+        @Syscall::Audio::playTrack(it.resourceId)
+    ;
+
+    @ playLooping fun
+        @Syscall::Audio::playTrack(it.resourceId)
+    ;
+
+    @ pause fun
+        @Syscall::Audio::pauseTrack(it.resourceId)
+    ;
+;
+
+@ Audio fun: p_file ptr<blob<@B::File>> -> enum<@B::Result, ptr<blob<Audio>>>
+    p_audio ptr<blob<Audio>>
+
+    // WAV
+    p_audio <- audioForWav(p_file)
+    if p_audio.vadr != 0: ret {p_audio}.enum<@B::Result, ptr<blob<Audio>>>::Success
+
+    ret {}.enum<@B::Result, ptr<blob<Audio>>>::Failure
+;
+
+audioForWav fun: p_file ptr<blob<@B::File>> -> ptr<blob<Audio>>
+    ret {0}
+;
