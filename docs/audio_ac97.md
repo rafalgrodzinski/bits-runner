@@ -1,10 +1,10 @@
 # Audio Codec '97
-Standard created by Intel that has been used since about Pentium III/Athlon and subsequently replaced by HD Audio (also by Intel).
+Standard created by Intel that has been used since about Pentium III/Athlon and subsequently replaced by HD Audio (also by Intel). AC'97 specifies audio mixer, which is accessible through BAR0. This is common for all the cards. However, The controller that allows the card to comunicate with the rest of the system (accessible through BAR1) can be different in different implementations. The most common is the implementation done by Intel, which has been copied by others, but it's not a given. For example Ensoniq AudioPCI also uses an AC'97 mixer, but requires a separate driver due to a different controller implementation.
 
 ## Initialization
 
 ## Playback
-
+The general idea is to provide 32 descriptors for data buffers (they may refernce the same buffers, so for example we can have just 4 buffers references 8 times in a loop) and then constantly update data in those buffers in response to IRQ calls.
 
 ## PCI
 ```sh
