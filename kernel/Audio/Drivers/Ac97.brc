@@ -182,7 +182,8 @@ Driver::Ac97 blob: Device
                 // For each track accumulate samples
                 rep iTrack u32, iTrack < it.tracks.count, iTrack <- iTrack + 1
                     p_track ptr<blob<Driver::Ac97::Track>> <- it.tracks.at(iTrack).ptr<blob<Driver::Ac97::Track>>
-                    iTrackSample u32 <- (p_track.val.currentFrame * p_track.val.samplesPerFrame) + (iSample * p_track.val.sampleRate * p_track.val.samplesPerFrame) / (Driver::Ac97::SAMPLE_RATE * Driver::Ac97::SAMPLES_PER_FRAME)
+                    iFrame u32 <- (iSample * p_track.val.sampleRate) / (Driver::Ac97::SAMPLE_RATE * Driver::Ac97::SAMPLES_PER_FRAME)
+                    iTrackSample u32 <- (p_track.val.currentFrame + iFrame) * p_track.val.samplesPerFrame + iSample % p_track.val.samplesPerFrame
                     if p_track.val.isPlaying and iTrackSample < (p_track.val.framesCount * p_track.val.samplesPerFrame)
                         // u8
                         if p_track.val.bitDepth = 8
