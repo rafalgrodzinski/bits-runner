@@ -40,5 +40,5 @@ rm *.o 2> /dev/null
 brb ${FLAGS[@]} ${SOURCES[@]}
 check
 
-ld.lld -T "${SCRIPT_DIR}/app.ld" -o dummy.bin *.o
+ld.lld -T "${SCRIPT_DIR}/app.ld" -o player.bin *.o
 check

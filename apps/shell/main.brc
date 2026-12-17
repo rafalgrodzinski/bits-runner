@@ -10,13 +10,6 @@
     arg blob<@B::String> <- @B::String("")
     isFinished bool
 
-    p_fsNode ptr<blob<@B::FsNode>> <- @B::FsNode(@B::String("/APPS/TUNE.WAV"))
-    match p_fsNode.val.getFile({}.enum<@B::FsNode::Mode>::Open)
-        enum<@B::Result, ptr<blob<@B::File>>>::Success
-            @BR::Audio($0.val.ptr<blob<@B::File>>)
-        ;
-    else: @B::String("Failure").println()
-
     rep not isFinished
         @B::String("> ").printColor(@B::String::FOREGROUND_GREEN | @B::String::ATTRIB_BRIGHT)
 

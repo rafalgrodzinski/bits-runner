@@ -334,8 +334,8 @@ HandlerSyscall::Audio::SET_VOLUME u32 <- 0x713
 
             p_track.val.pause()
         else if eax = HandlerSyscall::Audio::SET_VOLUME
-            leftPercent u32 <- ecx
-            rightPercent u32 <- edx
+            leftPercent u32 <- ebx
+            rightPercent u32 <- ecx
 
             @Audio::instance.primaryDevice.setVolume(leftPercent, rightPercent)
         ;

@@ -4,8 +4,10 @@
 @import BSys
 @import Syscall
 
+Audio::FORMAT_PCM u32 <- 1
+
 @ Audio blob
-    @ resourceId u32
+    resourceId u32
 
     @ framesCount u32
     @ sampleRate u32
@@ -13,16 +15,27 @@
     @ bitDepth u32
     @ a_data a
 
+    getResourceId fun -> u32
+        if it.resourceId = 0: it.resourceId <- @Syscall::Audio::grabResourceTrack(
+            it.framesCount,
+            it.sampleRate,
+            it.samplesPerFrame,
+            it.bitDepth,
+            it.a_data
+        )
+        ret it.resourceId
+    ;
+
     @ play fun
-        @Syscall::Audio::playTrack(it.resourceId)
+        @Syscall::Audio::playTrack(it.getResourceId())
     ;
 
     @ playLooping fun
-        @Syscall::Audio::playTrack(it.resourceId)
+        //@Syscall::Audio::playTrack(it.resourceId())
     ;
 
     @ pause fun
-        @Syscall::Audio::pauseTrack(it.resourceId)
+        @Syscall::Audio::pauseTrack(it.getResourceId())
     ;
 ;
 
@@ -50,35 +63,39 @@ audioForWav fun: p_file ptr<blob<@B::File>> -> ptr<blob<Audio>>
     p_file.val.read(12, 4, signature.adr)
     if signature != {'f', 'm', 't', ' '}: ret {0}
 
+    // Only PCM format is supported
     format u8
-    channelsCount u16
-    sampleRate u32
-    bitDepth u16
-    dataSize u32
+    p_file.val.read(0x14, 1, format.adr)
+    if format != Audio::FORMAT_PCM: ret {0}
 
-    p_file.val.read(20, 1, format.adr)
-    p_file.val.read(22, 2, channelsCount.adr)
-    p_file.val.read(24, 4, sampleRate.adr)
-    p_file.val.read(34, 2, bitDepth.adr)
-    p_file.val.read(40, 4, dataSize.adr)
+    // Get format info
+    channelsCount u16
+    p_file.val.read(0x16, 2, channelsCount.adr)
+
+    sampleRate u32
+    p_file.val.read(0x18, 4, sampleRate.adr)
+
+    bitDepth u16
+    p_file.val.read(0x22, 2, bitDepth.adr)
+
+    // Read audio data
+    dataSize u32
+    p_file.val.read(0x28, 4, dataSize.adr)
+
+    a_data a <- @BSys::memAlloc(dataSize)
+    if a_data = 0: ret {0}
+    if p_file.val.read(0x2c, dataSize, a_data) != dataSize: ret {0}
 
     p_audio ptr<blob<Audio>> <- @BSys::memAlloc(blob<Audio>.size).ptr<blob<Audio>>
+    if p_audio.vadr = 0
+        @BSys::memFree(a_data)
+        ret {0}
+    ;
     p_audio.val.framesCount <- (dataSize / channelsCount) / (bitDepth / 8)
     p_audio.val.sampleRate <- sampleRate
     p_audio.val.samplesPerFrame <- channelsCount
     p_audio.val.bitDepth <- bitDepth
-    p_audio.val.a_data <- @BSys::memAlloc(dataSize)
-
-    @B::String("format: ").print()
-    @B::StringForU32(format).print()
-    @B::String(", channels: ").print()
-    @B::StringForU32(channelsCount).print()
-    @B::String(", bit: ").print()
-    @B::StringForU32(bitDepth).print()
-    @B::String(", size: ").print()
-    @B::StringForU32(dataSize).print()
-    @B::String(", frames count: ").print()
-    @B::StringForU32(p_audio.val.framesCount).println()
+    p_audio.val.a_data <- a_data
 
     ret p_audio
 ;
