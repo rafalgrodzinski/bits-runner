@@ -27,11 +27,11 @@ Audio::FORMAT_PCM u32 <- 1
     ;
 
     @ play fun
-        @Syscall::Audio::playTrack(it.getResourceId())
+        @Syscall::Audio::playTrack(it.getResourceId(), false)
     ;
 
     @ playLooping fun
-        //@Syscall::Audio::playTrack(it.resourceId())
+        @Syscall::Audio::playTrack(it.getResourceId(), true)
     ;
 
     @ pause fun

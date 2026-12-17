@@ -70,6 +70,7 @@ Driver::Ac97::BufferDescriptorList blob
 Driver::Ac97::Track blob
     @ id u32
     @ isPlaying bool
+    @ shouldLoop bool
     @ currentFrame u32
 
     @ framesCount u32
@@ -208,6 +209,7 @@ Driver::Ac97 blob: Device
                     p_track.val.currentFrame <- p_track.val.currentFrame + (Driver::Ac97::SAMPLES_PER_BUFFER * p_track.val.sampleRate) / (Driver::Ac97::SAMPLE_RATE * Driver::Ac97::SAMPLES_PER_FRAME)
                     if p_track.val.currentFrame >= p_track.val.framesCount
                         p_track.val.currentFrame <- 0
+                        if not p_track.val.shouldLoop: p_track.val.isPlaying <- false
                     ;
                 ;
             ;
@@ -239,17 +241,13 @@ Driver::Ac97 blob: Device
         ret Track({it.ptr}, a_data.u32)
     ;
 
-    @ playTrack fun: p_track ptr<blob<Track>>
-        hasPlayed bool
-
-        rep i u32, i < it.tracks.count and not hasPlayed, i <- i + 1
+    @ playTrack fun: p_track ptr<blob<Track>>, shouldLoop bool
+        rep i u32, i < it.tracks.count, i <- i + 1
             if it.tracks.at(i).ptr<blob<Driver::Ac97::Track>>.val.id = p_track.val.id
                 it.tracks.at(i).ptr<blob<Driver::Ac97::Track>>.val.isPlaying <- true
-                hasPlayed <- true
+                it.tracks.at(i).ptr<blob<Driver::Ac97::Track>>.val.shouldLoop <- shouldLoop
             ;
         ;
-
-        if not hasPlayed: ret
 
         // Do nothing if already transfering data
         if @BSys::in8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_TRANSFER_CONTROL_8) &? 1: ret

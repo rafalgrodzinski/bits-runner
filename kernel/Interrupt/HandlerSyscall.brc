@@ -315,6 +315,7 @@ HandlerSyscall::Audio::SET_VOLUME u32 <- 0x713
             ret p_currentProcess.val.registerResource(HandlerSyscall::System::ResourceCategory::AUDIO_TRACK, p_track.vadr)
         else if eax = HandlerSyscall::Audio::PLAY_TRACK
             resourceId u32 <- ebx
+            shouldLoop bool <- ecx > 0
 
             p_currentProcess ptr<blob<@Dispatch::Process>> <- @Dispatch::Dispatcher::instance.getCurrentProcess()
             if p_currentProcess.vadr = 0: ret 0
@@ -322,7 +323,7 @@ HandlerSyscall::Audio::SET_VOLUME u32 <- 0x713
             p_track ptr<blob<@Audio::Track>> <- p_currentProcess.val.resourceForResourceId(resourceId).ptr<blob<@Audio::Track>>
             if p_track.vadr = 0: ret 0
 
-            p_track.val.play()
+            p_track.val.play(shouldLoop)
         else if eax = HandlerSyscall::Audio::PAUSE_TRACK
             resourceId u32 <- ebx
 

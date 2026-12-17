@@ -26,7 +26,7 @@ isPlaying bool
                     @B::StringForU32(p_audio.val.samplesPerFrame).print()
 
                     @B::String(", bitDepth: ").print()
-                    @B::StringForU32(p_audio.val.bitDepth).print()
+                    @B::StringForU32(p_audio.val.bitDepth).println()
                 ;
             else: @B::String("Failed to load audio /APPS/TUNE.WAV").println()
         ;
@@ -42,18 +42,24 @@ isPlaying bool
 
             if isPlaying
                 p_audio.val.play()
-                @B::String("play").println()
+                @B::String("Play").println()
             else
                 p_audio.val.pause()
-                @B::String("pause").println()
+                @B::String("Pause").println()
             ;
+        ;
+
+        if ascii = 'l'
+            isPlaying <- true
+            p_audio.val.playLooping()
+            @B::String("Play Looping").println()
         ;
 
         if ascii = '='
             volumePercent <- volumePercent + 5
             if volumePercent > 100: volumePercent <- 100
             @Syscall::Audio::setVolume(volumePercent, volumePercent)
-            @B::String("volume: ").print()
+            @B::String("Volume: ").print()
             @B::StringForU32(volumePercent).println()
         ;
 
@@ -61,7 +67,7 @@ isPlaying bool
             volumePercent <- volumePercent - 5
             if volumePercent > 100: volumePercent <- 0
             @Syscall::Audio::setVolume(volumePercent, volumePercent)
-            @B::String("volume: ").print()
+            @B::String("Volume: ").print()
             @B::StringForU32(volumePercent).println()
         ;
 

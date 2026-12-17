@@ -9,9 +9,9 @@
         it.id <- id
     ;
 
-    @ play fun
+    @ play fun: shouldLoop bool
         if it.device.vadr = 0: ret
-        it.device.playTrack(it.ptr)
+        it.device.playTrack(it.ptr, shouldLoop)
     ;
 
     @ pause fun
