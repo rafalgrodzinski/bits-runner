@@ -61,7 +61,7 @@ bitmapForBmp fun: p_file ptr<blob<@B::File>> -> ptr<blob<Bitmap>>
     // Signature must be 'BM'
     signature data<u8, 2>
     p_file.val.read(0, 2, signature.adr)
-    if signature[0] != 'B' or signature[1] != 'M': ret {0}
+    if signature != {'B', 'M'}: ret {0}
 
     dataOffset u32
     p_file.val.read(0x0a, 4, dataOffset.adr)

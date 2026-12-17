@@ -225,8 +225,8 @@ Audio::SET_VOLUME u32 <- 0x713
     syscallRaw(Audio::STOP, 0, 0, 0, 0, 0)
 ;
 
-@ Audio::grabResourceTrack fun: framesCount u32, framesRate u32, samplesPerFrame u32, bitDepth u32, a_data a -> u32
-    ret syscallRaw(Audio::GRAB_RESOURCE_TRACK, framesCount, framesRate, samplesPerFrame, bitDepth, a_data.u32)
+@ Audio::grabResourceTrack fun: framesCount u32, sampleRate u32, samplesPerFrame u32, bitDepth u32, a_data a -> u32
+    ret syscallRaw(Audio::GRAB_RESOURCE_TRACK, framesCount, sampleRate, samplesPerFrame, bitDepth, a_data.u32)
 ;
 
 @ Audio::playTrack fun: resourceId u32
