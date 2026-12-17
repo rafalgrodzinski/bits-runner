@@ -27,7 +27,8 @@ Driver::Ac97::REG1_NABM_PCM_OUT_STATUS_16 u16 <- 0x10 + 0x06 // Status of data t
 Driver::Ac97::REG1_NABM_PCM_OUT_TRANSFER_CONTROL_8 u16 <- 0x10 + 0x0b // Transfer control
 
 Driver::Ac97::BUFFERS_COUNT u32 <- 4
-Driver::Ac97::FRAMES_RATE u32 <- 48_000
+Driver::Ac97::SAMPLE_RATE u32 <- 48_000
+Driver::Ac97::SAMPLES_PER_FRAME u32 <- 2
 Driver::Ac97::SAMPLES_PER_BUFFER u32 <- 480 * 2 // 48kHz * 10ms * stereo
 Driver::Ac97::BYTES_PER_SAMPLE u32 <- s16.size
 
@@ -43,7 +44,7 @@ Driver::Ac97::Track blob
     @ currentFrame u32
 
     @ framesCount u32
-    @ framesRate u32
+    @ sampleRate u32
     @ samplesPerFrame u32
     @ bitDepth u32
     @ a_data a
@@ -152,7 +153,7 @@ Driver::Ac97 blob: Device
                 // For each track accumulate samples
                 rep iTrack u32, iTrack < it.tracks.count, iTrack <- iTrack + 1
                     p_track ptr<blob<Driver::Ac97::Track>> <- it.tracks.at(iTrack).ptr<blob<Driver::Ac97::Track>>
-                    iTrackSample u32 <- (p_track.val.currentFrame * p_track.val.samplesPerFrame) + (iSample * p_track.val.framesRate * p_track.val.samplesPerFrame) / (Driver::Ac97::FRAMES_RATE * 2)
+                    iTrackSample u32 <- (p_track.val.currentFrame * p_track.val.samplesPerFrame) + (iSample * p_track.val.sampleRate * p_track.val.samplesPerFrame) / (Driver::Ac97::SAMPLE_RATE * Driver::Ac97::SAMPLES_PER_FRAME)
                     if p_track.val.isPlaying and iTrackSample < (p_track.val.framesCount * p_track.val.samplesPerFrame)
                         // u8
                         if p_track.val.bitDepth = 8
@@ -174,7 +175,7 @@ Driver::Ac97 blob: Device
             rep iTrack u32, iTrack < it.tracks.count, iTrack <- iTrack + 1
                 p_track ptr<blob<Driver::Ac97::Track>> <- it.tracks.at(iTrack).ptr<blob<Driver::Ac97::Track>>
                 if p_track.val.isPlaying
-                    p_track.val.currentFrame <- p_track.val.currentFrame + (Driver::Ac97::SAMPLES_PER_BUFFER * p_track.val.framesRate) / (Driver::Ac97::FRAMES_RATE * 2)
+                    p_track.val.currentFrame <- p_track.val.currentFrame + (Driver::Ac97::SAMPLES_PER_BUFFER * p_track.val.sampleRate) / (Driver::Ac97::SAMPLE_RATE * Driver::Ac97::SAMPLES_PER_FRAME)
                     if p_track.val.currentFrame >= p_track.val.framesCount
                         p_track.val.currentFrame <- 0
                     ;
@@ -189,7 +190,7 @@ Driver::Ac97 blob: Device
     ;
 
     // MARK: proto<Device>
-    @ getTrack fun: framesCount u32, framesRate u32, samplesPerFrame u32, bitDepth u32, a_data a -> ptr<blob<Track>>
+    @ getTrack fun: framesCount u32, sampleRate u32, samplesPerFrame u32, bitDepth u32, a_data a -> ptr<blob<Track>>
         p_track ptr<blob<Driver::Ac97::Track>> <- @BSys::memAlloc(blob<Driver::Ac97::Track>.size).ptr<blob<Driver::Ac97::Track>>
         if p_track.vadr = 0: ret {0}
 
@@ -198,7 +199,7 @@ Driver::Ac97 blob: Device
         p_track.val.currentFrame <- 0
 
         p_track.val.framesCount <- framesCount
-        p_track.val.framesRate <- framesRate
+        p_track.val.sampleRate <- sampleRate
         p_track.val.samplesPerFrame <- samplesPerFrame
         p_track.val.bitDepth <- bitDepth
         p_track.val.a_data <- a_data
@@ -245,11 +246,19 @@ Driver::Ac97 blob: Device
 
         if leftPercent > 100: leftPercent <- 100
         if rightPercent > 100: rightPercent <- 100
+        invertedLeft u32 <- 100 - leftPercent
+        invertedright u32 <- 100 - rightPercent
 
-        max u32 <- if it.is6BitVolume: 63 else: 31
+        left u32
+        right u32
 
-        left u32 <- (100 - leftPercent) * max / 100
-        right u32 <- (100 - rightPercent) * max / 100
+        if it.is6BitVolume
+            left <- (invertedLeft * invertedLeft * invertedLeft * 63) / (100 * 100 * 100)
+            right <- (invertedright * invertedright * invertedright * 63) / (100 * 100 * 100)
+        else
+            left <- (invertedLeft * invertedLeft * 31) / (100 * 100)
+            right <- (invertedright * invertedright * 31) / (100 * 100)
+        ;
 
         volume u16 <- left.u16 << 8 | right.u16
 
