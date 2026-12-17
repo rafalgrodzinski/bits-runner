@@ -152,22 +152,29 @@ Driver::Ac97 blob: Device
                 // For each track accumulate samples
                 rep iTrack u32, iTrack < it.tracks.count, iTrack <- iTrack + 1
                     p_track ptr<blob<Driver::Ac97::Track>> <- it.tracks.at(iTrack).ptr<blob<Driver::Ac97::Track>>
-                    iTrackSample u32 <- (p_track.val.currentFrame * p_track.val.samplesPerFrame) + (p_track.val.framesRate / Driver::Ac97::FRAMES_RATE) * iSample * (p_track.val.samplesPerFrame / 2)
+                    iTrackSample u32 <- (p_track.val.currentFrame * p_track.val.samplesPerFrame) + (iSample * p_track.val.framesRate * p_track.val.samplesPerFrame) / (Driver::Ac97::FRAMES_RATE * 2)
                     if p_track.val.isPlaying and iTrackSample < (p_track.val.framesCount * p_track.val.samplesPerFrame)
-                        p_samples ptr<data<s16>> <- p_track.val.a_data.ptr<data<s16>>
-                        sample <- sample + p_samples.val[iTrackSample]
+                        // u8
+                        if p_track.val.bitDepth = 8
+                            p_samples ptr<data<u8>> <- p_track.val.a_data.ptr<data<u8>>
+                            sample <- sample + (p_samples.val[iTrackSample].s32 - 0x80) * 0x1000000
+                        // s16
+                        else if p_track.val.bitDepth = 16
+                            p_samples ptr<data<s16>> <- p_track.val.a_data.ptr<data<s16>>
+                            sample <- sample + (p_samples.val[iTrackSample].s32 * 0x10000)
+                        ;
                     ;
                 ;
 
                 // And then update the buffer
-                it.p_buffer.val[bufferOffset + iSample] <- sample.s16
+                it.p_buffer.val[bufferOffset + iSample] <- (sample / 0x10000).s16
             ;
 
             // Update current frame for each playing track
             rep iTrack u32, iTrack < it.tracks.count, iTrack <- iTrack + 1
                 p_track ptr<blob<Driver::Ac97::Track>> <- it.tracks.at(iTrack).ptr<blob<Driver::Ac97::Track>>
                 if p_track.val.isPlaying
-                    p_track.val.currentFrame <- p_track.val.currentFrame + Driver::Ac97::SAMPLES_PER_BUFFER / 2
+                    p_track.val.currentFrame <- p_track.val.currentFrame + (Driver::Ac97::SAMPLES_PER_BUFFER * p_track.val.framesRate) / (Driver::Ac97::FRAMES_RATE * 2)
                     if p_track.val.currentFrame >= p_track.val.framesCount
                         p_track.val.currentFrame <- 0
                     ;
