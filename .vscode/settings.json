@@ -1,0 +1,5 @@
+{
+    "terminal.integrated.env.osx": {
+        "PREFIX": "${env:HOME}/Workspace/Bits Runner/bits-runner-builder"
+    }
+}
