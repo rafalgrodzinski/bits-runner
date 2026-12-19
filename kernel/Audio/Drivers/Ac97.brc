@@ -1,0 +1,298 @@
+@module Audio
+
+@import B
+@import BSys
+@import Interrupt
+@import Memory
+@import Pci
+
+// MARK: PCI
+Driver::Ac97::PCI_CLASS u8 <- 0x04
+Driver::Ac97::PCI_SUB_CLASS u8 <- 0x01
+
+// MARK: Registers
+Driver::Ac97::REG0_RESET_CAPS_16 u16 <- 0x00
+Driver::Ac97::REG0_MASTER_VOLUME_16 u16 <- 0x02
+Driver::Ac97::REG0_AUX_VOLUME_16 u16 <- 0x04
+Driver::Ac97::REG0_PCM_VOLUME_16 u16 <- 0x18
+Driver::Ac97::REG0_POWER_DOWN_16 u16 <- 0x26
+
+Driver::Ac97::REG1_GLOBAL_CONTROL_32 u16 <- 0x2c
+Driver::Ac97::REG1_GLOBAL_STATUS_32 u16 <- 0x30
+
+Driver::Ac97::REG1_NABM_PCM_OUT_BDL_PADR_32 u16 <- 0x10 + 0x00 // Physical address of buffer descriptors list
+Driver::Ac97::REG1_NABM_PCM_OUT_BDL_CURRENT_8 u16 <- 0x10 + 0x04 // Current descriptor entry index
+Driver::Ac97::REG1_NABM_PCM_OUT_BDL_LAST_8 u16 <- 0x10 + 0x05 // Index of the last entry to play
+Driver::Ac97::REG1_NABM_PCM_OUT_STATUS_16 u16 <- 0x10 + 0x06 // Status of data transfer
+Driver::Ac97::REG1_NABM_PCM_OUT_TRANSFER_CONTROL_8 u16 <- 0x10 + 0x0b // Transfer control
+
+Driver::Ac97::BUFFERS_COUNT u32 <- 4
+Driver::Ac97::SAMPLE_RATE u32 <- 48_000
+Driver::Ac97::SAMPLES_PER_FRAME u32 <- 2
+Driver::Ac97::SAMPLES_PER_BUFFER u32 <- 480 * 2 // 48kHz * 10ms * stereo
+Driver::Ac97::BYTES_PER_SAMPLE u32 <- s16.size
+
+// 40 * log10(100 / p), clamped to 63
+Driver::Ac97::VOLUME_LEVELS_6_BIT data<u8> <- {
+    63, 63, 63, 61, 56, 52, 49, 46, 44, 42,
+    40, 38, 37, 35, 34, 33, 32, 31, 30, 29,
+    28, 27, 26, 26, 25, 24, 23, 23, 22, 22,
+    21, 20, 20, 19, 19, 18, 18, 17, 17, 16,
+    16, 15, 15, 15, 14, 14, 13, 13, 13, 12,
+    12, 12, 11, 11, 11, 10, 10, 10, 9, 9,
+    9, 9, 8, 8, 8, 7, 7, 7, 7, 6,
+    6, 6, 6, 5, 5, 5, 5, 5, 4, 4,
+    4, 4, 3, 3, 3, 3, 3, 2, 2, 2,
+    2, 2, 1, 1, 1, 1, 1, 1, 0, 0,
+    0
+}
+// 26.7 * log10(100 / p), clamped to 31
+Driver::Ac97::VOLUME_LEVELS_5_BIT data<u8> <- {
+    31, 31, 31, 31, 31, 31, 31, 31, 29, 28,
+    27, 26, 25, 24, 23, 22, 21, 21, 20, 19,
+    19, 18, 18, 17, 17, 16, 16, 15, 15, 14,
+    14, 14, 13, 13, 12, 12, 12, 12, 11, 11,
+    11, 10, 10, 10, 10, 9, 9, 9, 9, 8,
+    8, 8, 8, 7, 7, 7, 7, 7, 6, 6,
+    6, 6, 6, 5, 5, 5, 5, 5, 4, 4,
+    4, 4, 4, 4, 3, 3, 3, 3, 3, 3,
+    3, 2, 2, 2, 2, 2, 2, 2, 1, 1,
+    1, 1, 1, 1, 1, 1, 0, 0, 0, 0,
+    0
+}
+
+Driver::Ac97::BufferDescriptorList blob
+    address u32
+    samplesCount u16
+    flags u16
+;
+
+Driver::Ac97::Track blob
+    @ id u32
+    @ isPlaying bool
+    @ shouldLoop bool
+    @ currentFrame u32
+
+    @ framesCount u32
+    @ sampleRate u32
+    @ samplesPerFrame u32
+    @ bitDepth u32
+    @ a_data a
+;
+
+Driver::Ac97::instance blob<Driver::Ac97>
+
+Driver::Ac97 blob: Device
+    regBase0 u16
+    regBase1 u16
+    is6BitVolume bool
+
+    p_buffer ptr<data<s16>>
+    p_bufferDescriptorsList ptr<data<blob_pack<Driver::Ac97::BufferDescriptorList>>>
+    lastFilledBufferIndex u32
+
+    tracks blob<@B::Array, ptr<blob<Driver::Ac97::Track>>>
+
+    @ init fun: p_pciDevice ptr<blob<@Pci::Device>> -> bool
+        // Check if the PCI device matches
+        if p_pciDevice.val.class != Driver::Ac97::PCI_CLASS or
+           p_pciDevice.val.subClass != Driver::Ac97::PCI_SUB_CLASS: ret false
+
+        // Enable IO Space & bus mastering
+        p_pciDevice.val.sendCommand(@Pci::Device::CMD_REG_IO | @Pci::Device::CMD_REG_BUS_MASTER)
+
+        // Register IRQ
+        @Interrupt::Handler::instance.registerIrqCallback(p_pciDevice.val.irq, Driver::Ac97::irqCallback.ptr)
+
+        // Get port base for registers
+        it.regBase0 <- (p_pciDevice.val.bar0 & 0xfffc).u16
+        it.regBase1 <- (p_pciDevice.val.bar1 & 0xfffc).u16
+
+        // Initialize device
+        @BSys::out32(it.regBase1 + Driver::Ac97::REG1_GLOBAL_CONTROL_32, 0b0010) // Resume device
+        rep ts u32 <- @BSys::getTimestampMs(), @BSys::getTimestampMs() < ts + 500 and not @BSys::in32(it.regBase1 + Driver::Ac97::REG1_GLOBAL_STATUS_32) &? 0x100: // Check if primary codec is ready for 500ms
+        if not @BSys::in32(it.regBase1 + Driver::Ac97::REG1_GLOBAL_STATUS_32) &? 0x100: ret false // Abort if primary codec not read
+
+        @BSys::out16(it.regBase0 + Driver::Ac97::REG0_RESET_CAPS_16, 1) // Reset NAM registers
+        rep ts u32 <- @BSys::getTimestampMs(), @BSys::getTimestampMs() < ts + 500 and not @BSys::in16(it.regBase0 + Driver::Ac97::REG0_POWER_DOWN_16) & 0xf = 0xf: // Check if device is ready for 500ms
+        if not @BSys::in16(it.regBase0 + Driver::Ac97::REG0_POWER_DOWN_16) &? 0xf: ret false // Abort if device not ready
+    
+        @BSys::out16(it.regBase0 + Driver::Ac97::REG0_PCM_VOLUME_16, 0x0808) // Set max PCM volume & unmute
+
+        // Setup buffers
+        it.p_buffer <- @BSys::memAllocAligned(Driver::Ac97::BUFFERS_COUNT * Driver::Ac97::SAMPLES_PER_BUFFER * Driver::Ac97::BYTES_PER_SAMPLE, false, 4).ptr<data<s16>>
+        if it.p_buffer.vadr = 0: ret false
+
+        // Setup descriptors list
+        it.p_bufferDescriptorsList <- @BSys::memAllocAligned(blob_pack<Driver::Ac97::BufferDescriptorList>.size * 32, false, 8).ptr<data<blob_pack<Driver::Ac97::BufferDescriptorList>>>
+        if it.p_bufferDescriptorsList.vadr = 0: ret false
+
+        rep i u32, i < 32, i <- i + 1
+            bufferOffset u32 <- (i % Driver::Ac97::BUFFERS_COUNT) * Driver::Ac97::SAMPLES_PER_BUFFER * Driver::Ac97::BYTES_PER_SAMPLE
+            it.p_bufferDescriptorsList.val[i] <- {
+                @Memory::PagingManager::ladrToPadr(it.p_buffer.vadr + bufferOffset).u32,
+                Driver::Ac97::SAMPLES_PER_BUFFER.u16,
+                0x8000
+            }
+        ;
+
+        // Reset NABM registers
+        @BSys::out8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_TRANSFER_CONTROL_8, 0b0000_0010)
+        rep ts u32 <- @BSys::getTimestampMs(), @BSys::getTimestampMs() < ts + 500 and @BSys::in8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_TRANSFER_CONTROL_8) &? 0b0010:
+
+        // Point the physical address of the buffer descriptors list
+        @BSys::out32(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_BDL_PADR_32, @Memory::PagingManager::ladrToPadr(it.p_bufferDescriptorsList.vadr).u32)
+        @BSys::out8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_BDL_LAST_8, 0)
+
+        // Check if we have 5 or 6 bit volume
+        @BSys::out16(it.regBase0 + Driver::Ac97::REG0_MASTER_VOLUME_16, 0b0010_0000_0010_0000)
+        if @BSys::in16(it.regBase0 + Driver::Ac97::REG0_MASTER_VOLUME_16) &? 0b0010_0000_0010_0000
+            it.is6BitVolume <- true
+            @BSys::debugPrintSerial("[AUDIO] 6 bit volume\r\n")
+        else
+            it.is6BitVolume <- false
+            @BSys::debugPrintSerial("[AUDIO] 5 bit volume\r\n")
+        ;
+
+        it.setVolume(50, 50)
+
+        ret true
+    ;
+
+    handleInterrupt fun
+        // Check if last buffer entry, IOC, or FIFO error interrupt has been triggered
+        handledInt u16 <- @BSys::in8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_STATUS_16) & 0b0001_1100
+        if handledInt = 0: ret
+
+        // Acknowledge the handled irq
+        @BSys::out16(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_STATUS_16, handledInt)
+
+        currentBufferDescriptorIndex u8 <- @BSys::in8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_BDL_CURRENT_8)
+
+        // Fill in buffer data
+        currentBufferIndex u32 <- currentBufferDescriptorIndex % Driver::Ac97::BUFFERS_COUNT
+
+        // For each buffer
+        rep iBuffer u32 <- it.lastFilledBufferIndex, iBuffer != currentBufferIndex, iBuffer <- (iBuffer + 1) % Driver::Ac97::BUFFERS_COUNT
+            bufferOffset u32 <- iBuffer * Driver::Ac97::SAMPLES_PER_BUFFER
+
+            // For each sample
+            rep iSample u32, iSample < Driver::Ac97::SAMPLES_PER_BUFFER, iSample <- iSample + 1
+                sample s32
+
+                // For each track accumulate samples
+                rep iTrack u32, iTrack < it.tracks.count, iTrack <- iTrack + 1
+                    p_track ptr<blob<Driver::Ac97::Track>> <- it.tracks.at(iTrack).ptr<blob<Driver::Ac97::Track>>
+                    iFrame u32 <- (iSample * p_track.val.sampleRate) / (Driver::Ac97::SAMPLE_RATE * Driver::Ac97::SAMPLES_PER_FRAME)
+                    iTrackSample u32 <- (p_track.val.currentFrame + iFrame) * p_track.val.samplesPerFrame + iSample % p_track.val.samplesPerFrame
+                    if p_track.val.isPlaying and iTrackSample < (p_track.val.framesCount * p_track.val.samplesPerFrame)
+                        // u8
+                        if p_track.val.bitDepth = 8
+                            p_samples ptr<data<u8>> <- p_track.val.a_data.ptr<data<u8>>
+                            sample <- sample + (p_samples.val[iTrackSample].s32 - 0x80) * 0x100
+                        // s16
+                        else if p_track.val.bitDepth = 16
+                            p_samples ptr<data<s16>> <- p_track.val.a_data.ptr<data<s16>>
+                            sample <- sample + p_samples.val[iTrackSample]
+                        ;
+                    ;
+                ;
+
+                // And then update the buffer
+                it.p_buffer.val[bufferOffset + iSample] <- sample.s16
+            ;
+
+            // Update current frame for each playing track
+            rep iTrack u32, iTrack < it.tracks.count, iTrack <- iTrack + 1
+                p_track ptr<blob<Driver::Ac97::Track>> <- it.tracks.at(iTrack).ptr<blob<Driver::Ac97::Track>>
+                if p_track.val.isPlaying
+                    p_track.val.currentFrame <- p_track.val.currentFrame + (Driver::Ac97::SAMPLES_PER_BUFFER * p_track.val.sampleRate) / (Driver::Ac97::SAMPLE_RATE * Driver::Ac97::SAMPLES_PER_FRAME)
+                    if p_track.val.currentFrame >= p_track.val.framesCount
+                        p_track.val.currentFrame <- 0
+                        if not p_track.val.shouldLoop: p_track.val.isPlaying <- false
+                    ;
+                ;
+            ;
+        ;
+
+        it.lastFilledBufferIndex <- currentBufferIndex
+
+        // Make sure last index is always one step behind the current index
+        @BSys::out8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_BDL_LAST_8, (currentBufferDescriptorIndex - 1) & 0x1f)
+    ;
+
+    // MARK: proto<Device>
+    @ getTrack fun: framesCount u32, sampleRate u32, samplesPerFrame u32, bitDepth u32, a_data a -> ptr<blob<Track>>
+        p_track ptr<blob<Driver::Ac97::Track>> <- @BSys::memAlloc(blob<Driver::Ac97::Track>.size).ptr<blob<Driver::Ac97::Track>>
+        if p_track.vadr = 0: ret {0}
+
+        p_track.val.id <- a_data.u32
+        p_track.val.isPlaying <- false
+        p_track.val.currentFrame <- 0
+
+        p_track.val.framesCount <- framesCount
+        p_track.val.sampleRate <- sampleRate
+        p_track.val.samplesPerFrame <- samplesPerFrame
+        p_track.val.bitDepth <- bitDepth
+        p_track.val.a_data <- a_data
+
+        it.tracks.push(p_track)
+
+        ret Track({it.ptr}, a_data.u32)
+    ;
+
+    @ playTrack fun: p_track ptr<blob<Track>>, shouldLoop bool
+        rep i u32, i < it.tracks.count, i <- i + 1
+            if it.tracks.at(i).ptr<blob<Driver::Ac97::Track>>.val.id = p_track.val.id
+                it.tracks.at(i).ptr<blob<Driver::Ac97::Track>>.val.isPlaying <- true
+                it.tracks.at(i).ptr<blob<Driver::Ac97::Track>>.val.shouldLoop <- shouldLoop
+            ;
+        ;
+
+        // Do nothing if already transfering data
+        if @BSys::in8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_TRANSFER_CONTROL_8) &? 1: ret
+
+        // Otherwise start transfering data
+        @BSys::out8(it.regBase1 + Driver::Ac97::REG1_NABM_PCM_OUT_TRANSFER_CONTROL_8, 0b0001_0001)
+    ;
+
+    @ pauseTrack fun: p_track ptr<blob<Track>>
+        rep i u32, i < it.tracks.count, i <- i + 1
+            if it.tracks.at(i).ptr<blob<Driver::Ac97::Track>>.val.id = p_track.val.id
+                it.tracks.at(i).ptr<blob<Driver::Ac97::Track>>.val.isPlaying <- false
+                ret
+            ;
+        ;
+    ;
+
+    @ setVolume fun: leftPercent u32, rightPercent u32
+        if leftPercent = 0 and rightPercent = 0
+            @BSys::out16(it.regBase0 + Driver::Ac97::REG0_MASTER_VOLUME_16, 0xffff)
+            @BSys::out16(it.regBase0 + Driver::Ac97::REG0_AUX_VOLUME_16, 0xffff)
+            ret
+        ;
+
+        if leftPercent > 100: leftPercent <- 100
+        if rightPercent > 100: rightPercent <- 100
+
+        left u32
+        right u32
+
+        if it.is6BitVolume
+            left <- Driver::Ac97::VOLUME_LEVELS_6_BIT[leftPercent]
+            right <- Driver::Ac97::VOLUME_LEVELS_6_BIT[leftPercent]
+        else
+            left <- Driver::Ac97::VOLUME_LEVELS_5_BIT[leftPercent]
+            right <- Driver::Ac97::VOLUME_LEVELS_5_BIT[leftPercent]
+        ;
+
+        volume u16 <- left.u16 << 8 | right.u16
+
+        @BSys::out16(it.regBase0 + Driver::Ac97::REG0_MASTER_VOLUME_16, volume)
+        @BSys::out16(it.regBase0 + Driver::Ac97::REG0_AUX_VOLUME_16, volume)
+    ;
+;
+
+Driver::Ac97::irqCallback fun
+    Driver::Ac97::instance.handleInterrupt()
+;

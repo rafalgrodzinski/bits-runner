@@ -4,29 +4,31 @@
 @import BiosService
 
 // MARK: Port
-Adapter::Vga::PORT_SC_INDEX u16 <- 0x03c4
-Adapter::Vga::PORT_SC_DATA u16 <- 0x03c5
+Driver::Vga::PORT_SC_INDEX u16 <- 0x03c4
+Driver::Vga::PORT_SC_DATA u16 <- 0x03c5
 
-Adapter::Vga::PORT_GC_INDEX u16 <- 0x03ce
-Adapter::Vga::PORT_GC_DATA u16 <- 0x03cf
+Driver::Vga::PORT_GC_INDEX u16 <- 0x03ce
+Driver::Vga::PORT_GC_DATA u16 <- 0x03cf
 
-Adapter::Vga::PORT_CRTC_INDEX u16 <- 0x03d4
-Adapter::Vga::PORT_CRTC_DATA u16 <- 0x03d5
+Driver::Vga::PORT_CRTC_INDEX u16 <- 0x03d4
+Driver::Vga::PORT_CRTC_DATA u16 <- 0x03d5
 
-Adapter::Vga::PORT_MISC_OUTPUT u16 <- 0x03c2
-Adapter::Vga::PORT_INPUT_STATUS_1 u16 <- 0x03da
+Driver::Vga::PORT_MISC_OUTPUT u16 <- 0x03c2
+Driver::Vga::PORT_INPUT_STATUS_1 u16 <- 0x03da
 
 // MARK: Registers
-Adapter::Vga::REG_SET_RESET u8 <- 0x01
-Adapter::Vga::REG_MAP_MASK u8 <- 0x02
-Adapter::Vga::REG_DATA_ROTATE u8 <- 0x03
-Adapter::Vga::REG_MODE u8 <- 0x05
-Adapter::Vga::REG_BIT_MASK u8 <- 0x08
+Driver::Vga::REG_SET_RESET u8 <- 0x01
+Driver::Vga::REG_MAP_MASK u8 <- 0x02
+Driver::Vga::REG_DATA_ROTATE u8 <- 0x03
+Driver::Vga::REG_MODE u8 <- 0x05
+Driver::Vga::REG_BIT_MASK u8 <- 0x08
 
-Adapter::Vga::MODE_ID_320x240x8 u32 <- 0x01
-Adapter::Vga::MODE_ID_640x480x4 u32 <- 0x00
+Driver::Vga::MODE_ID_320x240x8 u32 <- 0x01
+Driver::Vga::MODE_ID_640x480x4 u32 <- 0x00
 
-@ Adapter::Vga blob: Adapter
+Driver::Vga::instance blob<Driver::Vga>
+
+@ Driver::Vga blob: Device
     p_frontPageBuffer ptr_volatile<data<u8>>
     p_backPageBuffer ptr_volatile<data<u8>>
 
@@ -51,31 +53,29 @@ Adapter::Vga::MODE_ID_640x480x4 u32 <- 0x00
         ret pixel
     ;
 
-    // MARK: proto<Adapter>
+    // MARK: proto<Device>
     @ getModes fun -> blob<@B::Array, ptr<blob<Mode>>>
         modes blob<@B::Array, ptr<blob<Mode>>>
 
         p_mode ptr<blob<Mode>>
 
         // 320x240x8 
-        modes.push(Mode(Adapter::Vga::MODE_ID_320x240x8, 320, 240, 8, 0, 0))
+        modes.push(Mode(Driver::Vga::MODE_ID_320x240x8, 320, 240, 8, 0, 0))
 
         // 640x480x4
-        modes.push(Mode(Adapter::Vga::MODE_ID_640x480x4, 640, 480, 4, 0, 0))
+        modes.push(Mode(Driver::Vga::MODE_ID_640x480x4, 640, 480, 4, 0, 0))
 
         ret modes
     ;
 
     @ getSurface fun: p_mode ptr<blob<Mode>> -> ptr<blob<Surface>>
         // Setup surface
-        p_surface ptr<blob<Surface>> <- @BSys::memAlloc(blob<Surface>.size).ptr<blob<Surface>>
-        p_surface.val.i_adapter <- {it.ptr}
-        p_surface.val.p_mode <- p_mode
+        p_surface ptr<blob<Surface>> <- Surface({it.ptr}, p_mode)
 
         // Setup adapter
         it.p_frontPageBuffer <- { 0x0a0000 }
 
-        if p_mode.val.id = Adapter::Vga::MODE_ID_320x240x8
+        if p_mode.val.id = Driver::Vga::MODE_ID_320x240x8
             it.p_backPageBuffer <- {it.p_frontPageBuffer.vadr + p_mode.val.width * p_mode.val.height / 4}
 
             // first setup it as linear 320x200
@@ -84,44 +84,44 @@ Adapter::Vga::MODE_ID_640x480x4 u32 <- 0x00
             // and then modify to a planar 320x240
 
             // disable chain-4 mode
-            @BSys::out8(Adapter::Vga::PORT_SC_INDEX, 0x04)
-            @BSys::out8(Adapter::Vga::PORT_SC_DATA, 0x06)
+            @BSys::out8(Driver::Vga::PORT_SC_INDEX, 0x04)
+            @BSys::out8(Driver::Vga::PORT_SC_DATA, 0x06)
             // select 25 MHz dot clock & 60 Hz scanning rate
-            @BSys::out8(Adapter::Vga::PORT_MISC_OUTPUT, 0xe3)
+            @BSys::out8(Driver::Vga::PORT_MISC_OUTPUT, 0xe3)
             // remove write protect on CRTC registers
-            @BSys::out8(Adapter::Vga::PORT_CRTC_INDEX, 0x11)
-            @BSys::out8(Adapter::Vga::PORT_CRTC_DATA, 0x0e)
+            @BSys::out8(Driver::Vga::PORT_CRTC_INDEX, 0x11)
+            @BSys::out8(Driver::Vga::PORT_CRTC_DATA, 0x0e)
             // vertical total
-            @BSys::out8(Adapter::Vga::PORT_CRTC_INDEX, 0x06)
-            @BSys::out8(Adapter::Vga::PORT_CRTC_DATA, 0x0d)
+            @BSys::out8(Driver::Vga::PORT_CRTC_INDEX, 0x06)
+            @BSys::out8(Driver::Vga::PORT_CRTC_DATA, 0x0d)
             // overflow (bit 8 of vertical counts)
-            @BSys::out8(Adapter::Vga::PORT_CRTC_INDEX, 0x07)
-            @BSys::out8(Adapter::Vga::PORT_CRTC_DATA, 0x3e)
+            @BSys::out8(Driver::Vga::PORT_CRTC_INDEX, 0x07)
+            @BSys::out8(Driver::Vga::PORT_CRTC_DATA, 0x3e)
             // cell height (2 to double-scan)
-            @BSys::out8(Adapter::Vga::PORT_CRTC_INDEX, 0x09)
-            @BSys::out8(Adapter::Vga::PORT_CRTC_DATA, 0x41)
+            @BSys::out8(Driver::Vga::PORT_CRTC_INDEX, 0x09)
+            @BSys::out8(Driver::Vga::PORT_CRTC_DATA, 0x41)
             // v sync start
-            @BSys::out8(Adapter::Vga::PORT_CRTC_INDEX, 0x10)
-            @BSys::out8(Adapter::Vga::PORT_CRTC_DATA, 0xea)
+            @BSys::out8(Driver::Vga::PORT_CRTC_INDEX, 0x10)
+            @BSys::out8(Driver::Vga::PORT_CRTC_DATA, 0xea)
             // v sync end and protect cr0-cr7
-            @BSys::out8(Adapter::Vga::PORT_CRTC_INDEX, 0x11)
-            //@BSys::out8(Adapter::Vga::PORT_CRTC_DATA, 0xac)
-            @BSys::out8(Adapter::Vga::PORT_CRTC_DATA, 0x0c)
+            @BSys::out8(Driver::Vga::PORT_CRTC_INDEX, 0x11)
+            //@BSys::out8(Driver::Vga::PORT_CRTC_DATA, 0xac)
+            @BSys::out8(Driver::Vga::PORT_CRTC_DATA, 0x0c)
             // vertical displayed
-            @BSys::out8(Adapter::Vga::PORT_CRTC_INDEX, 0x12)
-            @BSys::out8(Adapter::Vga::PORT_CRTC_DATA, 0xdf)
+            @BSys::out8(Driver::Vga::PORT_CRTC_INDEX, 0x12)
+            @BSys::out8(Driver::Vga::PORT_CRTC_DATA, 0xdf)
             // turn off dword mode
-            @BSys::out8(Adapter::Vga::PORT_CRTC_INDEX, 0x14)
-            @BSys::out8(Adapter::Vga::PORT_CRTC_DATA, 0x00)
+            @BSys::out8(Driver::Vga::PORT_CRTC_INDEX, 0x14)
+            @BSys::out8(Driver::Vga::PORT_CRTC_DATA, 0x00)
             // v blank start
-            @BSys::out8(Adapter::Vga::PORT_CRTC_INDEX, 0x15)
-            @BSys::out8(Adapter::Vga::PORT_CRTC_DATA, 0xe7)
+            @BSys::out8(Driver::Vga::PORT_CRTC_INDEX, 0x15)
+            @BSys::out8(Driver::Vga::PORT_CRTC_DATA, 0xe7)
             // v blank end
-            @BSys::out8(Adapter::Vga::PORT_CRTC_INDEX, 0x16)
-            @BSys::out8(Adapter::Vga::PORT_CRTC_DATA, 0x06)
+            @BSys::out8(Driver::Vga::PORT_CRTC_INDEX, 0x16)
+            @BSys::out8(Driver::Vga::PORT_CRTC_DATA, 0x06)
             // turn on byte mode
-            @BSys::out8(Adapter::Vga::PORT_CRTC_INDEX, 0x17)
-            @BSys::out8(Adapter::Vga::PORT_CRTC_DATA, 0xe3)
+            @BSys::out8(Driver::Vga::PORT_CRTC_INDEX, 0x17)
+            @BSys::out8(Driver::Vga::PORT_CRTC_DATA, 0xe3)
 
             // Switch to RGB332 palette
             @BSys::out8(0x03c6, 0xff) // Mask all registers
@@ -136,7 +136,7 @@ Adapter::Vga::MODE_ID_640x480x4 u32 <- 0x00
                 @BSys::out8(0x03c9, green * 9)
                 @BSys::out8(0x03c9, blue * 21)
             ;
-        else if p_mode.val.id = Adapter::Vga::MODE_ID_640x480x4
+        else if p_mode.val.id = Driver::Vga::MODE_ID_640x480x4
             // Allocate back buffer
             it.p_backPageBuffer <- @BSys::memAlloc(p_mode.val.width * p_mode.val.height / 2).ptr_volatile<data<u8>>
             @BiosService::Video::vgaSetMode(0x12)
@@ -149,17 +149,17 @@ Adapter::Vga::MODE_ID_640x480x4 u32 <- 0x00
         @BSys::debugPrintSerial(@B::StringForU32(p_mode.val.height).string)
         @BSys::debugPrintSerial("@")
         @BSys::debugPrintSerial(@B::StringForU32(p_mode.val.bpp).string)
-        if p_mode.val.id = Adapter::Vga::MODE_ID_320x240x8
-            @BSys::debugPrintSerial(" HW_DB\n")
+        if p_mode.val.id = Driver::Vga::MODE_ID_320x240x8
+            @BSys::debugPrintSerial(" HW_DB\r\n")
         else
-            @BSys::debugPrintSerial(" SF_DB\n")
+            @BSys::debugPrintSerial(" SF_DB\r\n")
         ;
 
         ret p_surface
     ;
 
     @ commit fun: p_mode ptr<blob<Mode>>
-        if p_mode.val.id = Adapter::Vga::MODE_ID_320x240x8
+        if p_mode.val.id = Driver::Vga::MODE_ID_320x240x8
             // get offset to the new front buffer
             bufferOffset u32 <- 0
             if it.p_backPageBuffer.vadr > it.p_frontPageBuffer.vadr
@@ -171,50 +171,50 @@ Adapter::Vga::MODE_ID_640x480x4 u32 <- 0x00
             it.p_frontPageBuffer <- it.p_backPageBuffer
             it.p_backPageBuffer <- temp
 
-            @BSys::out8(Adapter::Vga::PORT_CRTC_INDEX, 0x0c)
-            @BSys::out8(Adapter::Vga::PORT_CRTC_DATA, ((bufferOffset >> 8) & 0xff).u8)
+            @BSys::out8(Driver::Vga::PORT_CRTC_INDEX, 0x0c)
+            @BSys::out8(Driver::Vga::PORT_CRTC_DATA, ((bufferOffset >> 8) & 0xff).u8)
 
-            @BSys::out8(Adapter::Vga::PORT_CRTC_INDEX, 0x0d)
-            @BSys::out8(Adapter::Vga::PORT_CRTC_DATA, (bufferOffset & 0xff).u8)
+            @BSys::out8(Driver::Vga::PORT_CRTC_INDEX, 0x0d)
+            @BSys::out8(Driver::Vga::PORT_CRTC_DATA, (bufferOffset & 0xff).u8)
 
             // wait for vsync to start
-            rep not @BSys::in8(Adapter::Vga::PORT_INPUT_STATUS_1) &? 0x08:
-        else if p_mode.val.id = Adapter::Vga::MODE_ID_640x480x4
-            @BSys::out8(Adapter::Vga::PORT_GC_INDEX, Adapter::Vga::REG_SET_RESET)
-            @BSys::out8(Adapter::Vga::PORT_GC_DATA, 0x00)
+            rep not @BSys::in8(Driver::Vga::PORT_INPUT_STATUS_1) &? 0x08:
+        else if p_mode.val.id = Driver::Vga::MODE_ID_640x480x4
+            @BSys::out8(Driver::Vga::PORT_GC_INDEX, Driver::Vga::REG_SET_RESET)
+            @BSys::out8(Driver::Vga::PORT_GC_DATA, 0x00)
             
-            @BSys::out8(Adapter::Vga::PORT_GC_INDEX, Adapter::Vga::REG_DATA_ROTATE)
-            @BSys::out8(Adapter::Vga::PORT_GC_DATA, 0x00)
+            @BSys::out8(Driver::Vga::PORT_GC_INDEX, Driver::Vga::REG_DATA_ROTATE)
+            @BSys::out8(Driver::Vga::PORT_GC_DATA, 0x00)
 
-            @BSys::out8(Adapter::Vga::PORT_GC_INDEX, Adapter::Vga::REG_MODE)
-            @BSys::out8(Adapter::Vga::PORT_GC_DATA, 0x00)
+            @BSys::out8(Driver::Vga::PORT_GC_INDEX, Driver::Vga::REG_MODE)
+            @BSys::out8(Driver::Vga::PORT_GC_DATA, 0x00)
 
-            @BSys::out8(Adapter::Vga::PORT_GC_INDEX, Adapter::Vga::REG_BIT_MASK)
-            @BSys::out8(Adapter::Vga::PORT_GC_DATA, 0xff)
+            @BSys::out8(Driver::Vga::PORT_GC_INDEX, Driver::Vga::REG_BIT_MASK)
+            @BSys::out8(Driver::Vga::PORT_GC_DATA, 0xff)
             
             rep planeIndex u32, planeIndex < 4, planeIndex <- planeIndex + 1
-                @BSys::out8(Adapter::Vga::PORT_SC_INDEX, Adapter::Vga::REG_MAP_MASK)
-                @BSys::out8(Adapter::Vga::PORT_SC_DATA, 1 << planeIndex)
+                @BSys::out8(Driver::Vga::PORT_SC_INDEX, Driver::Vga::REG_MAP_MASK)
+                @BSys::out8(Driver::Vga::PORT_SC_DATA, 1 << planeIndex)
 
                 planeOffset u32 <- planeIndex * p_mode.val.width * p_mode.val.height / 8
                 @BSys::memCopy(it.p_backPageBuffer.vadr + planeOffset, it.p_frontPageBuffer.vadr, p_mode.val.width * p_mode.val.height / 8)
             ;
 
             // wait for vsync to start
-            rep not @BSys::in8(Adapter::Vga::PORT_INPUT_STATUS_1) &? 0x08:
+            rep not @BSys::in8(Driver::Vga::PORT_INPUT_STATUS_1) &? 0x08:
         ;
     ;
 
     @ clear fun: p_mode ptr<blob<Mode>>, red u8, green u8, blue u8
         pixel u8 <- it.toPixel(p_mode, red, green, blue)
 
-        if p_mode.val.id = Adapter::Vga::MODE_ID_320x240x8
+        if p_mode.val.id = Driver::Vga::MODE_ID_320x240x8
             // enable all four planes
-            @BSys::out8(Adapter::Vga::PORT_SC_INDEX, Adapter::Vga::REG_MAP_MASK)
-            @BSys::out8(Adapter::Vga::PORT_SC_DATA, 0x0f)
+            @BSys::out8(Driver::Vga::PORT_SC_INDEX, Driver::Vga::REG_MAP_MASK)
+            @BSys::out8(Driver::Vga::PORT_SC_DATA, 0x0f)
 
             @BSys::memSet8(pixel, it.p_backPageBuffer.vadr, p_mode.val.width * p_mode.val.height / 4)
-        else if p_mode.val.id = Adapter::Vga::MODE_ID_640x480x4
+        else if p_mode.val.id = Driver::Vga::MODE_ID_640x480x4
             rep planeIndex u32, planeIndex < 4, planeIndex <- planeIndex + 1
                 planeOffset u32 <- planeIndex * p_mode.val.width * p_mode.val.height / 8
                 value u8 <- if pixel &? (1 << planeIndex): 0xff else: 0x00
@@ -226,15 +226,15 @@ Adapter::Vga::MODE_ID_640x480x4 u32 <- 0x00
     @ drawPixel fun: p_mode ptr<blob<Mode>>, x u32, y u32, red u8, green u8, blue u8
         pixel u8 <- it.toPixel(p_mode, red, green, blue)
 
-        if p_mode.val.id = Adapter::Vga::MODE_ID_320x240x8
+        if p_mode.val.id = Driver::Vga::MODE_ID_320x240x8
             offset u32 <- (y * p_mode.val.width + x) / 4
 
             // enable plane 0-3 for the pixel
-            @BSys::out8(Adapter::Vga::PORT_SC_INDEX, Adapter::Vga::REG_MAP_MASK)
-            @BSys::out8(Adapter::Vga::PORT_SC_DATA, 1 << (x % 4))
+            @BSys::out8(Driver::Vga::PORT_SC_INDEX, Driver::Vga::REG_MAP_MASK)
+            @BSys::out8(Driver::Vga::PORT_SC_DATA, 1 << (x % 4))
 
             it.p_backPageBuffer.val[offset] <- pixel
-        else if p_mode.val.id = Adapter::Vga::MODE_ID_640x480x4
+        else if p_mode.val.id = Driver::Vga::MODE_ID_640x480x4
             valueOffset u32 <- (y * p_mode.val.width + x) / 8
 
             rep planeIndex u32, planeIndex < 4, planeIndex <- planeIndex + 1

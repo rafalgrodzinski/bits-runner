@@ -54,10 +54,10 @@ check "Failed to build fire"
 
 echo
 
-# dummy
-echo "🛠️ Building dummy..."
-./apps/dummy/build.sh
-check "Failed to build dummy"
+# player
+echo "🛠️ Building player..."
+./apps/player/build.sh
+check "Failed to build player"
 
 echo
 
@@ -86,8 +86,8 @@ cp shell.bin "${FDD_MOUNT_POINT}/apps/" &&
 cp vdemo.bin "${FDD_MOUNT_POINT}/apps/" &&
 cp apps/vdemo/kumako.bmp "${FDD_MOUNT_POINT}/apps/" &&
 cp fire.bin "${FDD_MOUNT_POINT}/apps/" &&
-cp dummy.bin "${FDD_MOUNT_POINT}/apps/" &&
-cp LICENSE "${FDD_MOUNT_POINT}/LIC.TXT" &&
+cp player.bin "${FDD_MOUNT_POINT}/apps/" &&
+cp apps/player/tune.wav "${FDD_MOUNT_POINT}/apps/" &&
 
 hdiutil eject "${FDD_MOUNT_POINT}"
 check "Failed to create FDD image"
@@ -126,8 +126,8 @@ cp shell.bin "${HDD_MOUNT_POINT}/apps/" &&
 cp vdemo.bin "${HDD_MOUNT_POINT}/apps/" &&
 cp apps/vdemo/kumako.bmp "${HDD_MOUNT_POINT}/apps/" &&
 cp fire.bin "${HDD_MOUNT_POINT}/apps/" &&
-cp dummy.bin "${HDD_MOUNT_POINT}/apps/" &&
-cp LICENSE "${HDD_MOUNT_POINT}/LIC.TXT" &&
+cp player.bin "${HDD_MOUNT_POINT}/apps/" &&
+cp apps/player/tune.wav "${HDD_MOUNT_POINT}/apps/" &&
 
 hdiutil eject "${DISK_HDD}" &&
 check "Failed to create HDD image"
@@ -143,8 +143,8 @@ cp shell.bin "${HDD_MOUNT_POINT}/apps/" &&
 cp vdemo.bin "${HDD_MOUNT_POINT}/apps/" &&
 cp apps/vdemo/kumako.bmp "${HDD_MOUNT_POINT}/apps/" &&
 cp fire.bin "${HDD_MOUNT_POINT}/apps/" &&
-cp dummy.bin "${HDD_MOUNT_POINT}/apps/" &&
-cp LICENSE "${HDD_MOUNT_POINT}/LIC.TXT" &&
+cp player.bin "${HDD_MOUNT_POINT}/apps/" &&
+cp apps/player/tune.wav "${HDD_MOUNT_POINT}/apps/" &&
 
 hdiutil eject "${DISK_HDD}" &&
 check "Failed to create HDD image"

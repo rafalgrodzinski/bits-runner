@@ -1,6 +1,6 @@
 @module Input
 
-@ MouseNone blob: Mouse
+@ Driver::NoneMouse blob: DeviceMouse
     @ getButonsState fun -> u32
         ret 0
     ;

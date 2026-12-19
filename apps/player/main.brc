@@ -1,0 +1,77 @@
+@import B
+@import BR
+@import Syscall
+
+p_audio ptr<blob<@BR::Audio>>
+volumePercent u32 <- 50
+isPlaying bool
+
+@ start fun
+    ascii u32
+
+    p_fsNode ptr<blob<@B::FsNode>> <- @B::FsNode(@B::String("/APPS/TUNE.WAV"))
+    match p_fsNode.val.getFile({}.enum<@B::FsNode::Mode>::Open)
+        enum<@B::Result, ptr<blob<@B::File>>>::Success
+            match @BR::Audio($0.val.ptr<blob<@B::File>>)
+                enum<@B::Result, ptr<blob<@BR::Audio>>>::Success
+                    p_audio <- $0.val.ptr<blob<@BR::Audio>>
+
+                    @B::String("framesCount: ").print()
+                    @B::StringForU32(p_audio.val.framesCount).print()
+
+                    @B::String(", sampleRate: ").print()
+                    @B::StringForU32(p_audio.val.sampleRate).print()
+
+                    @B::String(", channels: ").print()
+                    @B::StringForU32(p_audio.val.samplesPerFrame).print()
+
+                    @B::String(", bitDepth: ").print()
+                    @B::StringForU32(p_audio.val.bitDepth).println()
+                ;
+            else: @B::String("Failed to load audio /APPS/TUNE.WAV").println()
+        ;
+    else: @B::String("Failed to open /APPS/TUNE.WAV").println()
+
+    @Syscall::Audio::setVolume(volumePercent, volumePercent)
+
+    rep ascii != 'q'
+        ascii <- @Syscall::Input::getAscii()
+
+        if ascii = ' '
+            isPlaying <- not isPlaying
+
+            if isPlaying
+                p_audio.val.play()
+                @B::String("Play").println()
+            else
+                p_audio.val.pause()
+                @B::String("Pause").println()
+            ;
+        ;
+
+        if ascii = 'l'
+            isPlaying <- true
+            p_audio.val.playLooping()
+            @B::String("Play Looping").println()
+        ;
+
+        if ascii = '='
+            volumePercent <- volumePercent + 5
+            if volumePercent > 100: volumePercent <- 100
+            @Syscall::Audio::setVolume(volumePercent, volumePercent)
+            @B::String("Volume: ").print()
+            @B::StringForU32(volumePercent).println()
+        ;
+
+        if ascii = '-'
+            volumePercent <- volumePercent - 5
+            if volumePercent > 100: volumePercent <- 0
+            @Syscall::Audio::setVolume(volumePercent, volumePercent)
+            @B::String("Volume: ").print()
+            @B::StringForU32(volumePercent).println()
+        ;
+
+        ascii <- '\0'
+        @Syscall::Process::sleep(10)
+    ;
+;

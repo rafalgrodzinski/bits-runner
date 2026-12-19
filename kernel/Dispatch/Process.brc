@@ -82,7 +82,7 @@ resId u32
     p_process.val.id <- id
     p_process.val.state <- Process::STATE_NOT_STARTED
 
-    p_process.val.cr3 <- @Memory::PagingManager::lAdrToPAdr(p_process.val.pageTablesDirectory.adr).u32
+    p_process.val.cr3 <- @Memory::PagingManager::ladrToPadr(p_process.val.pageTablesDirectory.adr).u32
     p_process.val.esp <- USER_STACK_END_ADR - 5 * u32.size // 5 slots for iret frame
     p_process.val.esp0 <- KERNEL_STACK_END_ADR
 

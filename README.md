@@ -85,27 +85,38 @@ Make sure you have [nasm](https://github.com/netwide-assembler/nasm) and [BRC](h
 ## 🔗 More info
 Unique thing about OS development is that it touches almost every topic related to software (or even hardware) engineering. Every feature requires you to learn and understand many different topics such as how CPUs work (virtual memory, interrupts, registers, etc), protocols used by various devices (PS/2 mice, PCI devices, video buffers), algorithms (you need to implement everything, sorting, allocators, hash maps, etc), or even how data is stored (file systems, file formats). Basically, it's a never ending learning process. I'm trying to (a bit chaotically) record my findings, catalog information sources or just keep track of things for further use. Maybe you'll find it useful either for your own projects or just out of curiousity. All the various documents are under `docs/` folder.
 
-- [BIOS calls](docs/bios.md)
 
+CPU
 - [Interrupts](docs/cpu_interrupts.md)
 - [CPU registers](docs/cpu_registers.md)
 
-- [Input PS/2](docs/input_ps2.md)
-
-- [Virtual(Paged) memory](docs/memory_paging.md)
+Memory
+- [Virtual (Paged) memory](docs/memory_paging.md)
 - [Heap management](docs/memory_alloc.md)
 
+Storage
 - [FAT 12/16](docs/storage_fat.md)
 
+Input
+- [PS/2](docs/input_ps2.md)
+
+Video
+- [VGA](docs/video_vga.md)
+- [VESA](docs/video_vesa.md)
+- [VMWare SVGA II](docs/video_svga2.md)
+
+Audio
+- [PC Speaker](docs/audio_pc_speaker.md)
+- [AC'97](docs/audio_ac97.md)
+
+File formats
+- [.bmp](docs/file_bmp.md)
+- [.wav](docs/file_wav.md)
+
+Other
+- [BIOS calls](docs/bios.md)
 - [PCI](docs/pci.md)
 - [Timers](docs/timers.md)
-
-- [Video VGA](docs/video_vga.md)
-- [Video VESA](docs/video_vesa.md)
-- [Video VMWare SVGA II](docs/video_svga2.md)
-
-- [Audio PC Speaker](docs/audio_pc_speaker.md)
-
 - [Extra Information](docs/extra.md)
 
 ### Notes

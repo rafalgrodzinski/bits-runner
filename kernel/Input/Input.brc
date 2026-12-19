@@ -3,40 +3,38 @@
 @ instance blob<Input>
 
 @ Input blob
-    @ primaryKeyboard proto<Keyboard>
-    @ primaryMouse proto<Mouse>
+    @ primaryDeviceKeyboard proto<DeviceKeyboard>
+    @ primaryDeviceMouse proto<DeviceMouse>
 
-    keyboardPs2 blob<KeyboardPs2>
-    keyboardBios blob<KeyboardBios>
-    keyboardNone blob<KeyboardNone>
+    driverBiosKeyboard blob<Driver::BiosKeyboard>
+    driverNoneKeyboard blob<Driver::NoneKeyboard>
 
-    mousePs2 blob<MousePs2>
-    mouseBios blob<MouseBios>
-    mouseNone blob<MouseNone>
+    driverBiosMouse blob<Driver::BiosMouse>
+    driverNoneMouse blob<Driver::NoneMouse>
 
     @ init fun
         // Init Keyboard
-        if it.keyboardPs2.init()
-            it.primaryKeyboard <- {it.keyboardPs2.ptr}
-            @BSys::debugPrintSerial("[INPUT] Initialized Keyboard PS/2\n")
-        else if it.keyboardBios.init()
-            it.primaryKeyboard <- {it.keyboardBios.ptr}
-            @BSys::debugPrintSerial("[INPUT] Initialized Keyboard BIOS\n")
+        if Driver::Ps2::instance.initKeyboard()
+            it.primaryDeviceKeyboard <- {Driver::Ps2::instance.ptr}
+            @BSys::debugPrintSerial("[INPUT] Initialized Keyboard PS/2\r\n")
+        else if it.driverBiosKeyboard.init()
+            it.primaryDeviceKeyboard <- {it.driverBiosKeyboard.ptr}
+            @BSys::debugPrintSerial("[INPUT] Initialized Keyboard BIOS\r\n")
         else
-            it.primaryKeyboard <- {it.keyboardNone.ptr}
-            @BSys::debugPrintSerial("[INPUT] Initialized Keyboard None\n")
+            it.primaryDeviceKeyboard <- {it.driverNoneKeyboard.ptr}
+            @BSys::debugPrintSerial("[INPUT] Initialized Keyboard None\r\n")
         ;
 
         // Init Mouse
-        if it.mousePs2.init()
-            it.primaryMouse <- {it.mousePs2.ptr}
-            @BSys::debugPrintSerial("[INPUT] Initialized Mouse PS/2\n")
-        else if it.mouseBios.init()
-            it.primaryMouse <- {it.mouseBios.ptr}
-            @BSys::debugPrintSerial("[INPUT] Initialized Mouse BIOS\n")
+        if Driver::Ps2::instance.initMouse()
+            it.primaryDeviceMouse <- {Driver::Ps2::instance.ptr}
+            @BSys::debugPrintSerial("[INPUT] Initialized Mouse PS/2\r\n")
+        else if it.driverBiosMouse.init()
+            it.primaryDeviceMouse <- {it.driverBiosMouse.ptr}
+            @BSys::debugPrintSerial("[INPUT] Initialized Mouse BIOS\r\n")
         else
-            it.primaryMouse <- {it.mouseNone.ptr}
-            @BSys::debugPrintSerial("[INPUT] Initialized Mouse None\n")
+            it.primaryDeviceMouse <- {it.driverNoneMouse.ptr}
+            @BSys::debugPrintSerial("[INPUT] Initialized Mouse None\r\n")
         ;
     ;
 ;

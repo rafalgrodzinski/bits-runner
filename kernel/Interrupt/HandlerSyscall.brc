@@ -10,6 +10,7 @@
 @import Video
 @import Input
 @import Pci
+@import Audio
 
 // System
 HandlerSyscall::System::REBOOT u32 <- 0x000
@@ -22,6 +23,7 @@ HandlerSyscall::System::RELEASE_RESOURCE u32 <- 0x031
 HandlerSyscall::System::ResourceCategory::GET_STORAGE_ENTRY u32 <- 0x01
 HandlerSyscall::System::ResourceCategory::CREATE_STORAGE_ENTRY u32 <- 0x02
 HandlerSyscall::System::ResourceCategory::VIDEO_GET_SURFACE u32 <- 0x03
+HandlerSyscall::System::ResourceCategory::AUDIO_TRACK u32 <- 0x04
 
 // Memory
 HandlerSyscall::Memory::GET_INFO u32 <- 0x100
@@ -61,9 +63,15 @@ HandlerSyscall::Video::DRAW_BITMAP u32 <- 0x623
 // Audio
 HandlerSyscall::Audio::PLAY u32 <- 0x700
 HandlerSyscall::Audio::STOP u32 <- 0x701
+HandlerSyscall::Audio::GRAB_RESOURCE_TRACK u32 <- 0x710
+HandlerSyscall::Audio::PLAY_TRACK u32 <- 0x711
+HandlerSyscall::Audio::PAUSE_TRACK u32 <- 0x712
+HandlerSyscall::Audio::SET_VOLUME u32 <- 0x713
 
 @ HandlerSyscall blob
     handle fun: eax u32, ebx u32, ecx u32, edx u32, esi u32, edi u32 -> u32
+        @BSys::enableInterrupts()
+
         // MARK: System
         if eax = HandlerSyscall::System::REBOOT
             @BiosService::reboot()
@@ -111,11 +119,11 @@ HandlerSyscall::Audio::STOP u32 <- 0x701
                 modeId u32 <- arg0
 
                 // Try matching request mode id with the available ones
-                modes blob<@B::Array, ptr<blob<@Video::Mode>>> <- @Video::instance.primaryAdapter.getModes()
+                modes blob<@B::Array, ptr<blob<@Video::Mode>>> <- @Video::instance.primaryDevice.getModes()
                 rep i u32, i < modes.count, i <- i + 1
                     pMode ptr<blob<@Video::Mode>> <- modes.at(i).ptr<blob<@Video::Mode>>
                     if pMode.val.id = modeId
-                        pSurface ptr<blob<@Video::Surface>> <- @Video::instance.primaryAdapter.getSurface(pMode)
+                        pSurface ptr<blob<@Video::Surface>> <- @Video::instance.primaryDevice.getSurface(pMode)
                         ret pCurrentProcess.val.registerResource(category, pSurface.vadr)
                     ;
                 ;
@@ -210,23 +218,23 @@ HandlerSyscall::Audio::STOP u32 <- 0x701
             ret 0
         // MARK: Input
         else if eax = HandlerSyscall::Input::KEYBOARD_GET_CHARACTER
-            ret @Input::instance.primaryKeyboard.getCharacter()
+            ret @Input::instance.primaryDeviceKeyboard.getCharacter()
         else if eax = HandlerSyscall::Input::MOUSE_GET_STATE
             pMouseState ptr<data<s32>> <- ebx.a.ptr<data<s32>>
-            pMouseState.val[0] <- @Input::instance.primaryMouse.getButonsState()
-            pMouseState.val[1] <- @Input::instance.primaryMouse.getDeltaX()
-            pMouseState.val[2] <- @Input::instance.primaryMouse.getDeltaY()
-            pMouseState.val[3] <- @Input::instance.primaryMouse.getDeltaZ()
+            pMouseState.val[0] <- @Input::instance.primaryDeviceMouse.getButonsState()
+            pMouseState.val[1] <- @Input::instance.primaryDeviceMouse.getDeltaX()
+            pMouseState.val[2] <- @Input::instance.primaryDeviceMouse.getDeltaY()
+            pMouseState.val[3] <- @Input::instance.primaryDeviceMouse.getDeltaZ()
         // Terminal
         else if eax = HandlerSyscall::Terminal::PRINT_CHARACTER
             @Term::printCharacter(ebx.u8, ecx.u8)
-        // Video
+        // MARK: Video
         else if eax = HandlerSyscall::Video::GET_MODES_COUNT
-            ret @Video::instance.primaryAdapter.getModes().count
+            ret @Video::instance.primaryDevice.getModes().count
         else if eax = HandlerSyscall::Video::GET_MODE_INFO
             pModeInfo ptr<data<u32>> <- ebx.a.ptr<data<u32>>
 
-            pMode ptr<blob<@Video::Mode>> <- @Video::instance.primaryAdapter.getModes().at(ecx).ptr<blob<@Video::Mode>>
+            pMode ptr<blob<@Video::Mode>> <- @Video::instance.primaryDevice.getModes().at(ecx).ptr<blob<@Video::Mode>>
             pModeInfo.val[0] <- pMode.val.id
             pModeInfo.val[1] <- pMode.val.width
             pModeInfo.val[2] <- pMode.val.height
@@ -286,11 +294,51 @@ HandlerSyscall::Audio::STOP u32 <- 0x701
             height u32 <- edx & 0xffff
 
             pSurface.val.drawBitmap(x, y, width, height, esi, edi.a)
-        // Audio
+        // MARK: Audio
         else if eax = HandlerSyscall::Audio::PLAY
             @Devices::Audio::Speaker::instance.play(ebx, ecx)
         else if eax = HandlerSyscall::Audio::STOP
             @Devices::Audio::Speaker::instance.stop()
+        else if eax = HandlerSyscall::Audio::GRAB_RESOURCE_TRACK
+            framesCount u32 <- ebx
+            framesRate u32 <- ecx
+            samplesPerFrame u32 <- edx
+            bitDepth u32 <- esi
+            a_data a <- edi.a
+
+            p_currentProcess ptr<blob<@Dispatch::Process>> <- @Dispatch::Dispatcher::instance.getCurrentProcess()
+            if p_currentProcess.vadr = 0: ret 0
+
+            p_track ptr<blob<@Audio::Track>> <- @Audio::instance.primaryDevice.getTrack(framesCount, framesRate, samplesPerFrame, bitDepth, a_data)
+            if p_track.vadr = 0: ret 0
+
+            ret p_currentProcess.val.registerResource(HandlerSyscall::System::ResourceCategory::AUDIO_TRACK, p_track.vadr)
+        else if eax = HandlerSyscall::Audio::PLAY_TRACK
+            resourceId u32 <- ebx
+            shouldLoop bool <- ecx > 0
+
+            p_currentProcess ptr<blob<@Dispatch::Process>> <- @Dispatch::Dispatcher::instance.getCurrentProcess()
+            if p_currentProcess.vadr = 0: ret 0
+
+            p_track ptr<blob<@Audio::Track>> <- p_currentProcess.val.resourceForResourceId(resourceId).ptr<blob<@Audio::Track>>
+            if p_track.vadr = 0: ret 0
+
+            p_track.val.play(shouldLoop)
+        else if eax = HandlerSyscall::Audio::PAUSE_TRACK
+            resourceId u32 <- ebx
+
+            p_currentProcess ptr<blob<@Dispatch::Process>> <- @Dispatch::Dispatcher::instance.getCurrentProcess()
+            if p_currentProcess.vadr = 0: ret 0
+
+            p_track ptr<blob<@Audio::Track>> <- p_currentProcess.val.resourceForResourceId(resourceId).ptr<blob<@Audio::Track>>
+            if p_track.vadr = 0: ret 0
+
+            p_track.val.pause()
+        else if eax = HandlerSyscall::Audio::SET_VOLUME
+            leftPercent u32 <- ebx
+            rightPercent u32 <- ecx
+
+            @Audio::instance.primaryDevice.setVolume(leftPercent, rightPercent)
         ;
 
         ret 0

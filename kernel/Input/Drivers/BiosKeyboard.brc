@@ -2,7 +2,7 @@
 
 @import BiosService
 
-@ KeyboardBios blob: Keyboard
+@ Driver::BiosKeyboard blob: DeviceKeyboard
     @ init fun -> bool
         ret true
     ;

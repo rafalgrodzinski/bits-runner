@@ -1,6 +1,6 @@
 @module Input
 
-@ Mouse proto
+@ DeviceMouse proto
     getButonsState fun -> u32
     getDeltaX fun -> s32
     getDeltaY fun -> s32

@@ -212,6 +212,10 @@ Video::DRAW_BITMAP u32 <- 0x623
 // MARK: Audio
 Audio::PLAY u32 <- 0x700
 Audio::STOP u32 <- 0x701
+Audio::GRAB_RESOURCE_TRACK u32 <- 0x710
+Audio::PLAY_TRACK u32 <- 0x711
+Audio::PAUSE_TRACK u32 <- 0x712
+Audio::SET_VOLUME u32 <- 0x713
 
 @ Audio::play fun: frequency u32, durationMs u32
     syscallRaw(Audio::PLAY, frequency, durationMs, 0, 0, 0)
@@ -219,4 +223,20 @@ Audio::STOP u32 <- 0x701
 
 @ Audio::stop fun
     syscallRaw(Audio::STOP, 0, 0, 0, 0, 0)
+;
+
+@ Audio::grabResourceTrack fun: framesCount u32, sampleRate u32, samplesPerFrame u32, bitDepth u32, a_data a -> u32
+    ret syscallRaw(Audio::GRAB_RESOURCE_TRACK, framesCount, sampleRate, samplesPerFrame, bitDepth, a_data.u32)
+;
+
+@ Audio::playTrack fun: resourceId u32, shouldLoop bool
+    syscallRaw(Audio::PLAY_TRACK, resourceId, (if shouldLoop: 1 else: 0), 0, 0, 0)
+;
+
+@ Audio::pauseTrack fun: resourceId u32
+    syscallRaw(Audio::PAUSE_TRACK, resourceId, 0, 0, 0, 0)
+;
+
+@ Audio::setVolume fun: leftPercent u32, rightPercent u32   
+    syscallRaw(Audio::SET_VOLUME, leftPercent, rightPercent, 0, 0, 0)
 ;

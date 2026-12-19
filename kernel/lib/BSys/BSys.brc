@@ -4,6 +4,7 @@
 @import Term
 @import BiosService
 @import Storage
+@import Devices
 
 // MARK: Memory
 @ memAllocAligned fun: size u32, shouldClear bool, alignment u32 -> a
@@ -129,4 +130,9 @@ printAttribute u8 <- 0x07
 
 @ dirDelete fun: resId u64 -> bool
     ret false
+;
+
+// MARK: Date/Time
+@ getTimestampMs fun -> u32
+    ret @Devices::Timer::Pit::instance.timestamp
 ;
