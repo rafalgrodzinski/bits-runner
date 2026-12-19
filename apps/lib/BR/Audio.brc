@@ -64,8 +64,8 @@ audioForWav fun: p_file ptr<blob<@B::File>> -> ptr<blob<Audio>>
     if signature != {'f', 'm', 't', ' '}: ret {0}
 
     // Only PCM format is supported
-    format u8
-    p_file.val.read(0x14, 1, format.adr)
+    format u16
+    p_file.val.read(0x14, 2, format.adr)
     if format != Audio::FORMAT_PCM: ret {0}
 
     // Get format info
