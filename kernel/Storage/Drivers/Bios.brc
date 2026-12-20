@@ -2,8 +2,10 @@
 
 @import BiosService
 
-@ DeviceBios blob: Device
-    @ biosDriveNumber u32
+Driver::Bios::instance blob<Driver::Bios>
+
+Driver::Bios blob: Device
+    biosDriveNumber u32
     @ sectorsCount u32
 
     @ init fun: biosDriveNumber u32

@@ -1,0 +1,58 @@
+@module Storage
+
+@import B
+@import Pci
+
+// MARK: PCI
+Driver::Pata::PCI_CLASS u8 <- 0x01
+Driver::Pata::PCI_SUB_CLASS u8 <- 0x01
+
+// Commands
+Driver::Pata::CMD_CACHE_FLUSH u8 < 0xe7
+Driver::Pata::CMD_IDENTIFY u8 <- 0xec
+
+// Registers
+Driver::Pata::REG_OFF_DATA u16 <- 0x00
+Driver::Pata::REG_OFF_LBA_LOW u16 <- 0x03
+Driver::Pata::REG_OFF_LBA_MID u16 <- 0x04
+Driver::Pata::REG_OFF_LBA_HI u16 <- 0x05
+Driver::Pata::REG_DRIVE_SEL u8 <- 0x06
+Driver::Pata::REG_OFF_STATUS u16 <- 0x07
+
+Driver::Pata::instance blob<Driver::Pata>
+
+Driver::Pata blob: Device
+    regBaseCh0 u16
+    regBaseCtrlCh0 u16
+    regBaseCh1 u16
+    regBaseCtrlCh1 u16
+
+    @ sectorsCount u32
+
+    @ init fun: p_pciDevice ptr<blob<@Pci::Device>> -> bool
+        if p_pciDevice.val.class != Driver::Pata::PCI_CLASS or
+           p_pciDevice.val.subClass != Driver::Pata::PCI_SUB_CLASS: ret false
+
+        it.regBaseCh0 <- (p_pciDevice.val.bar0 & 0xfffc).u16
+        it.regBaseCh1 <- (p_pciDevice.val.bar1 & 0xfffc).u16
+
+        @B::StringHexForU32(it.regBaseCh0).println()
+        @B::StringHexForU32(it.regBaseCh1).println()
+
+        @B::StringHexForU32(@BSys::in8(it.regBaseCh0 + Driver::Pata::REG_OFF_STATUS)).println()
+        @B::StringHexForU32(@BSys::in8(it.regBaseCh1 + Driver::Pata::REG_OFF_STATUS)).println()
+
+        @BSys::out8(it.regBaseCh0 + Driver::Pata::REG_DRIVE_SEL)
+    
+        ret true
+    ;
+
+    // MARK: proto<Device>
+    @ readSectors fun: firstSector u32, sectorsCount u32, a_target a -> u32
+        ret 0
+    ;
+
+    @ writeSectors fun: firstSector u32, sectorsCount u32, a_source a -> u32
+        ret 0
+    ;
+;
