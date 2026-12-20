@@ -8,7 +8,7 @@ Driver::Pata::PCI_CLASS u8 <- 0x01
 Driver::Pata::PCI_SUB_CLASS u8 <- 0x01
 
 // Commands
-Driver::Pata::CMD_CACHE_FLUSH u8 < 0xe7
+Driver::Pata::CMD_CACHE_FLUSH u8 <- 0xe7
 Driver::Pata::CMD_IDENTIFY u8 <- 0xec
 
 // Registers
@@ -34,15 +34,20 @@ Driver::Pata blob: Device
            p_pciDevice.val.subClass != Driver::Pata::PCI_SUB_CLASS: ret false
 
         it.regBaseCh0 <- (p_pciDevice.val.bar0 & 0xfffc).u16
-        it.regBaseCh1 <- (p_pciDevice.val.bar1 & 0xfffc).u16
+        it.regBaseCtrlCh0 <- (p_pciDevice.val.bar1 & 0xfffc).u16
+
+        it.regBaseCh1 <- (p_pciDevice.val.bar2 & 0xfffc).u16
+        it.regBaseCtrlCh1 <- (p_pciDevice.val.bar3 & 0xfffc).u16
 
         @B::StringHexForU32(it.regBaseCh0).println()
+        @B::StringHexForU32(it.regBaseCtrlCh0).println()
         @B::StringHexForU32(it.regBaseCh1).println()
+        @B::StringHexForU32(it.regBaseCtrlCh1).println()
 
         @B::StringHexForU32(@BSys::in8(it.regBaseCh0 + Driver::Pata::REG_OFF_STATUS)).println()
         @B::StringHexForU32(@BSys::in8(it.regBaseCh1 + Driver::Pata::REG_OFF_STATUS)).println()
 
-        @BSys::out8(it.regBaseCh0 + Driver::Pata::REG_DRIVE_SEL)
+        //@BSys::out8(it.regBaseCh0 + Driver::Pata::REG_DRIVE_SEL)
     
         ret true
     ;
