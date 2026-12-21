@@ -24,23 +24,14 @@ Driver::Pata::REG_LBA_HI u16 <- 0x05
 Driver::Pata::REG_DRIVE_SEL u16 <- 0x06
 Driver::Pata::REG_CMD_STATUS u16 <- 0x07
 
-// Other
-/*Driver::Pata::DEV_TYPE_ATA u32 <- 1
-Driver::Pata::DEV_TYPE_ATAPI u32 <- 2*/
-
-/*Driver::Pata::ATA_STANDARD u32 <- 1
-Driver::Pata::ATA_STANDARD u32 <- 1
-Driver::Pata::ATA_STANDARD u32 <- 1*/
-
 Driver::Pata::DriveInfo blob
-    //@ type u32
-    //@ ataStandard u32
-
     @ serialNumber data<u8, 20>
     @ firmwareRevision data<u8, 8>
     @ model data<u8, 40>
 
     @ isLba48Supported bool
+    @ isUsing80WireConnector bool
+    @ udmaMode u32
     @ sectorsCount u64
 ;
 
@@ -86,9 +77,6 @@ Driver::Pata blob: Device
         rep i u32, i < it.driveInfos.count, i <- i + 1
             p_driveInfo ptr<blob<Driver::Pata::DriveInfo>> <- it.driveInfos.at(i).ptr<blob<Driver::Pata::DriveInfo>>
 
-            //if p_driveInfo.val.type = Driver::Pata::DEV_TYPE_ATA: @B::String("type: HDD").println()
-            //else if p_driveInfo.val.type = Driver::Pata::DEV_TYPE_ATAPI: @B::String("type: CD-ROM").println()
-
             @B::String("serial: ").print()
             rep i u32, i < 20, i <- i + 1
                 @B::StringForChar(p_driveInfo.val.serialNumber[i]).print()
@@ -109,6 +97,12 @@ Driver::Pata blob: Device
 
             if p_driveInfo.val.isLba48Supported: @B::String("LBA 48").println()
             else: @B::String("LBA 28").println()
+
+            if p_driveInfo.val.isUsing80WireConnector: @B::String("80 Wire Cable").println()
+            else: @B::String("40 Wire Cable").println()
+
+            @B::String("UDMA ").print()
+            @B::StringForU32(p_driveInfo.val.udmaMode).println()
 
             @B::String("sectors: ").print()
             @B::StringForU64(p_driveInfo.val.sectorsCount).println()
@@ -145,17 +139,7 @@ Driver::Pata blob: Device
 
         p_driveInfo ptr<blob<Driver::Pata::DriveInfo>> <- @BSys::memAlloc(blob<Driver::Pata::DriveInfo>.size).ptr<blob<Driver::Pata::DriveInfo>>
 
-        // Hard Drive or CD-ROM?
-        /*if identifyData[0] = 0x0000: p_driveInfo.val.type <- Driver::Pata::DEV_TYPE_ATA
-        else if identifyData[0] = 0x0001: p_driveInfo.val.type <- Driver::Pata::DEV_TYPE_ATAPI
-        else
-            @BSys::memFree(p_driveInfo.vadr)
-            ret
-        ;*/
-
-        // ATA standard
-        identifyData[0x50] &? 0000
-
+        // Description
         @BSys::memCopy(identifyData.adr + 0x14, p_driveInfo.val.serialNumber.adr, 20)
         @BSys::swapEndianness16(p_driveInfo.val.serialNumber.adr, 20)
 
@@ -165,9 +149,12 @@ Driver::Pata blob: Device
         @BSys::memCopy(identifyData.adr + 0x36, p_driveInfo.val.model.adr, 40)
         @BSys::swapEndianness16(p_driveInfo.val.model.adr, 40)
 
-        // Capacity
+        // Mode
         p_driveInfo.val.isLba48Supported <- identifyData[83] &? 0x400
+        p_driveInfo.val.isUsing80WireConnector <- identifyData[93] &? 0x2000
+        p_driveInfo.val.udmaMode <- it.udmaModeForModeFlag((identifyData[88] >> 8).u8)
 
+        // Capacity
         if p_driveInfo.val.isLba48Supported
             p_driveInfo.val.sectorsCount <- identifyData[100]
             p_driveInfo.val.sectorsCount <- p_driveInfo.val.sectorsCount + (identifyData[101].u64 << 16)
@@ -179,6 +166,17 @@ Driver::Pata blob: Device
         ;
 
         it.driveInfos.push(p_driveInfo)
+    ;
+
+    udmaModeForModeFlag fun: modeFlag u8 -> u32
+        ret if modeFlag &? 0b0100_0000: 133
+        else if modeFlag &? 0b0010_0000: 100
+        else if modeFlag &? 0b0001_0000: 66
+        else if modeFlag &? 0b0000_1000: 44
+        else if modeFlag &? 0b0000_0100: 33
+        else if modeFlag &? 0b0000_0010: 25
+        else if modeFlag &? 0b0000_0001: 16
+        else: 0
     ;
 
     // MARK: proto<Device>
