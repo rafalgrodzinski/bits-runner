@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   create-release:
-    runs-on: macos-15
+    runs-on: macos-26
 
     steps:
       - name: Install BRB
@@ -38,7 +38,7 @@ jobs:
           brew install lld
 
       - name: Checkout Project
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Read Version
         shell: bash

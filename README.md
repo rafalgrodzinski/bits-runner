@@ -95,6 +95,7 @@ Memory
 - [Heap management](docs/memory_alloc.md)
 
 Storage
+- [PATA (Parallel ATA, IDE)](docs/storage_pata.md)
 - [FAT 12/16](docs/storage_fat.md)
 
 Input

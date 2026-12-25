@@ -1,0 +1,231 @@
+@module Storage
+
+@import B
+@import Pci
+
+// MARK: PCI
+Driver::Pata::PCI_CLASS u8 <- 0x01
+Driver::Pata::PCI_SUB_CLASS u8 <- 0x01
+
+// Commands
+Driver::Pata::CMD_CACHE_FLUSH u8 <- 0xe7
+Driver::Pata::CMD_IDENTIFY u8 <- 0xec
+
+// Registers
+Driver::Pata::REG_BASE_CH0 u16 <- 0x01f0
+Driver::Pata::REG_BASE_CTRL_CH0 u16 <- 0x03f6
+Driver::Pata::REG_BASE_CH1 u16 <- 0x0170
+Driver::Pata::REG_BASE_CTRL_CH1 u16 <- 0x0376
+
+Driver::Pata::REG_DATA u16 <- 0x00
+Driver::Pata::REG_ERR u16 <- 0x01
+Driver::Pata::REG_SECTORS_COUNT u16 <- 0x02
+Driver::Pata::REG_LBA_LOW u16 <- 0x03
+Driver::Pata::REG_LBA_MID u16 <- 0x04
+Driver::Pata::REG_LBA_HI u16 <- 0x05
+Driver::Pata::REG_DRIVE_SEL u16 <- 0x06
+Driver::Pata::REG_CMD_STATUS u16 <- 0x07
+
+// Other
+Driver::Pata::TYPE_HDD u32 <- 0x01
+Driver::Pata::TYPE_CDROM u32 <- 0x02
+
+Driver::Pata::DriveInfo blob
+    @ type u32
+
+    @ busNum u32
+    @ driveNum u32
+
+    @ serialNumber data<u8, 20>
+    @ firmwareRevision data<u8, 8>
+    @ model data<u8, 40>
+
+    @ isLba48Supported bool
+    @ isUsing80WireConnector bool
+    @ udmaMode u32
+    @ sectorsCount u64
+;
+
+Driver::Pata::instance blob<Driver::Pata>
+
+Driver::Pata blob: Device
+    regBaseCh0 u16
+    regBaseCtrlCh0 u16
+    regBaseCh1 u16
+    regBaseCtrlCh1 u16
+
+    driveInfos blob<@B::Array, ptr<blob<Driver::Pata::DriveInfo>>>
+
+    @ sectorsCount u32
+
+    @ init fun: p_pciDevice ptr<blob<@Pci::Device>> -> bool
+        if p_pciDevice.val.class != Driver::Pata::PCI_CLASS or
+           p_pciDevice.val.subClass != Driver::Pata::PCI_SUB_CLASS: ret false
+
+        // Is the first channel in native mode?
+        if p_pciDevice.val.progIf &? 0x01
+            it.regBaseCh0 <- (p_pciDevice.val.bar0 & 0xfffc).u16
+            it.regBaseCtrlCh0 <- (p_pciDevice.val.bar1 & 0xfffc).u16
+        else
+            it.regBaseCh0 <- Driver::Pata::REG_BASE_CH0
+            it.regBaseCtrlCh0 <- Driver::Pata::REG_BASE_CTRL_CH0
+        ;
+
+        // Is the second channel in native mode?
+        if p_pciDevice.val.progIf &? 0x04
+            it.regBaseCh1 <- (p_pciDevice.val.bar2 & 0xfffc).u16
+            it.regBaseCtrlCh1 <- (p_pciDevice.val.bar3 & 0xfffc).u16
+        else
+            it.regBaseCh1 <- Driver::Pata::REG_BASE_CH1
+            it.regBaseCtrlCh1 <- Driver::Pata::REG_BASE_CTRL_CH1
+        ;
+
+        it.scanDrive(0, 0)
+        it.scanDrive(0, 1)
+        it.scanDrive(1, 0)
+        it.scanDrive(1, 1)
+
+        rep i u32, i < it.driveInfos.count, i <- i + 1
+            p_driveInfo ptr<blob<Driver::Pata::DriveInfo>> <- it.driveInfos.at(i).ptr<blob<Driver::Pata::DriveInfo>>
+
+            if p_driveInfo.val.type = Driver::Pata::TYPE_HDD: @B::String("type: HDD").println()
+            else: @B::String("type: CD-ROM").println()
+
+            @B::String("serial: ").print()
+            rep i u32, i < 20, i <- i + 1
+                @B::StringForChar(p_driveInfo.val.serialNumber[i]).print()
+            ;
+            @B::String::println()
+
+            @B::String("firmware: ").print()
+            rep i u32, i < 8, i <- i + 1
+                @B::StringForChar(p_driveInfo.val.firmwareRevision[i]).print()
+            ;
+            @B::String::println()
+
+            @B::String("model: ").print()
+            rep i u32, i < 40, i <- i + 1
+                @B::StringForChar(p_driveInfo.val.model[i]).print()
+            ;
+            @B::String::println()
+
+            if p_driveInfo.val.isLba48Supported: @B::String("LBA 48").println()
+            else: @B::String("LBA 28").println()
+
+            if p_driveInfo.val.isUsing80WireConnector: @B::String("80 Wire Cable").println()
+            else: @B::String("40 Wire Cable").println()
+
+            @B::String("UDMA ").print()
+            @B::StringForU32(p_driveInfo.val.udmaMode).println()
+
+            @B::String("sectors: ").print()
+            @B::StringForU64(p_driveInfo.val.sectorsCount).println()
+        ;
+    
+        ret true
+    ;
+
+    scanDrive fun: channelNum u32, driveNum u32
+        if channelNum > 1 or driveNum > 1: ret
+        regBase u16 <- if channelNum = 0: it.regBaseCh0 else: it.regBaseCh1
+        driveSelect u8 <- if driveNum = 0: 0xa0 else: 0xb0
+
+        // Try selecting the drive
+        @BSys::out8(regBase + Driver::Pata::REG_DRIVE_SEL, driveSelect)
+
+        // Check if bus is floating
+        if @BSys::in8(regBase + Driver::Pata::REG_CMD_STATUS) = 0xff: ret
+
+        // Check if drive exists
+        @BSys::out8(regBase + Driver::Pata::REG_LBA_LOW, 0x00)
+        @BSys::out8(regBase + Driver::Pata::REG_LBA_MID, 0x00)
+        @BSys::out8(regBase + Driver::Pata::REG_LBA_HI, 0x00)
+
+        @BSys::out8(regBase + Driver::Pata::REG_CMD_STATUS, Driver::Pata::CMD_IDENTIFY)
+        if @BSys::in8(regBase + Driver::Pata::REG_CMD_STATUS) = 0: ret
+
+        // Wait for 500ms for BSY to clear
+        rep ts u32 <- @BSys::getTimestampMs(), @BSys::getTimestampMs() < ts + 500 and @BSys::in8(regBase + Driver::Pata::REG_CMD_STATUS) &? 0x80:
+        if @BSys::in8(regBase + Driver::Pata::REG_CMD_STATUS) &? 0x80: ret
+
+        lbaMid u8 <- @BSys.in8(regBase + Driver::Pata::REG_LBA_MID)
+        lbaHi u8 <- @BSys.in8(regBase + Driver::Pata::REG_LBA_MID)
+
+        p_driveInfo ptr<blob<Driver::Pata::DriveInfo>>
+
+        // Is it an ATA device?
+        if lbaMid = 0 and lbaHi = 0 
+            // Read the identify data
+            identifyData data<u16, 256>
+            rep i u32, i < identifyData.count, i <- i + 1: identifyData[i] <- @BSys::in16(regBase + Driver::Pata::REG_DATA)
+
+            p_driveInfo <- @BSys::memAlloc(blob<Driver::Pata::DriveInfo>.size).ptr<blob<Driver::Pata::DriveInfo>>
+
+            p_driveInfo.val.type = Driver::Pata::TYPE_HDD
+
+            // Description
+            @BSys::memCopy(identifyData.adr + 0x14, p_driveInfo.val.serialNumber.adr, 20)
+            @BSys::swapEndianness16(p_driveInfo.val.serialNumber.adr, 20)
+
+            @BSys::memCopy(identifyData.adr + 0x2e, p_driveInfo.val.firmwareRevision.adr, 8)
+            @BSys::swapEndianness16(p_driveInfo.val.firmwareRevision.adr, 8)
+
+            @BSys::memCopy(identifyData.adr + 0x36, p_driveInfo.val.model.adr, 40)
+            @BSys::swapEndianness16(p_driveInfo.val.model.adr, 40)
+
+            // Mode
+            p_driveInfo.val.isLba48Supported <- identifyData[83] &? 0x400
+            p_driveInfo.val.isUsing80WireConnector <- identifyData[93] &? 0x2000
+            p_driveInfo.val.udmaMode <- it.udmaModeForModeFlag((identifyData[88] >> 8).u8)
+
+            // Capacity
+            if p_driveInfo.val.isLba48Supported
+                p_driveInfo.val.sectorsCount <- identifyData[100]
+                p_driveInfo.val.sectorsCount <- p_driveInfo.val.sectorsCount + (identifyData[101].u64 << 16)
+                p_driveInfo.val.sectorsCount <- p_driveInfo.val.sectorsCount + (identifyData[102].u64 << 32)
+                p_driveInfo.val.sectorsCount <- p_driveInfo.val.sectorsCount + (identifyData[103].u64 << 48)
+            else
+                p_driveInfo.val.sectorsCount <- identifyData[60]
+                p_driveInfo.val.sectorsCount <- p_driveInfo.val.sectorsCount + (identifyData[61].u64 << 16)
+            ;
+        // Is it an ATAPI device?
+        else if lbaMid = 0x14 and lbaHi = 0xeb
+            p_driveInfo <- @BSys::memAlloc(blob<Driver::Pata::DriveInfo>.size).ptr<blob<Driver::Pata::DriveInfo>>
+
+            p_driveInfo.val.type = Driver::Pata::TYPE_CDROM
+        else: ret
+        
+        p_driveInfo.val.busNum <- busNum
+        p_driveInfo.val.driveNum <- driveNum
+
+        it.driveInfos.push(p_driveInfo)
+    ;
+
+    udmaModeForModeFlag fun: modeFlag u8 -> u32
+        ret if modeFlag &? 0b0100_0000: 133
+        else if modeFlag &? 0b0010_0000: 100
+        else if modeFlag &? 0b0001_0000: 66
+        else if modeFlag &? 0b0000_1000: 44
+        else if modeFlag &? 0b0000_0100: 33
+        else if modeFlag &? 0b0000_0010: 25
+        else if modeFlag &? 0b0000_0001: 16
+        else: 0
+    ;
+
+    // MARK: proto<Device>
+    @ readSectors fun: p_drive ptr<blob<DriveInfo>>, firstSector u32, sectorsCount u32, a_target a -> u32
+        if channelNum > 1 or driveNum > 1: ret
+        regBase u16 <- if channelNum = 0: it.regBaseCh0 else: it.regBaseCh1
+        driveSelect u8 <- if driveNum = 0: 0xa0 else: 0xb0
+
+        ret 0
+    ;
+
+    @ readSectors fun: firstSector u32, sectorsCount u32, a_target a -> u32
+        ret 0
+    ;
+
+    @ writeSectors fun: firstSector u32, sectorsCount u32, a_source a -> u32
+        ret 0
+    ;
+;

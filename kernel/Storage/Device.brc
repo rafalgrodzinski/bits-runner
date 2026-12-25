@@ -1,0 +1,9 @@
+@module Storage
+
+@ Device proto
+    //biosDriveNumber u32
+    sectorsCount u32
+
+    readSectors fun: firstSector u32, sectorsCount u32, a_target a -> u32
+    writeSectors fun: firstSector u32, sectorsCount u32, a_source a -> u32
+;

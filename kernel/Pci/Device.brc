@@ -17,6 +17,8 @@
     @ vendorId u16
     @ deviceId u16
 
+    @ progIf u8
+
     @ bar0 u32
     @ bar1 u32
     @ bar2 u32
@@ -61,6 +63,8 @@ subClass u8,
 vendorId u16,
 deviceId u16,
 
+progIf u8,
+
 bar0 u32,
 bar1 u32,
 bar2 u32,
@@ -82,6 +86,8 @@ irq u8 -> ptr<blob<Device>>
 
     p_device.val.vendorId <- vendorId
     p_device.val.deviceId <- deviceId
+
+    p_device.val.progIf <- progIf
 
     p_device.val.bar0 <- bar0
     p_device.val.bar1 <- bar1

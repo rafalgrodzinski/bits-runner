@@ -68,6 +68,22 @@
     rep stosd
 ;
 
+@ swapEndianness16 fun: a_data a, size u32
+    p_data ptr<data<u8>> <- a_data.ptr<data<u8>>
+    rep i u32 <- 1, i < size, i <- i + 2
+        p_data.val[i-1] <-> p_data.val[i]
+    ;
+;
+
+@ swapEndianness32 fun: a_data a, size u32
+    p_data ptr<data<u8>> <- a_data.ptr<data<u8>>
+    rep i u32 <- 3, i < size, i <- i + 4
+        p_data.val[i-3] <-> p_data.val[i]
+        p_data.val[i-2] <-> p_data.val[i-1]
+    ;
+;
+
+
 // MARK: Print
 printAttribute u8 <- 0x07
 

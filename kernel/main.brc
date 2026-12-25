@@ -39,7 +39,7 @@
 
     // Start shell
     @Dispatch::Dispatcher::instance.createProcessFromFsNode(
-        @Storage::instance.bootFilesystem.getEntry(@B::String("/APPS/PLAYER.BIN"))
+        @Storage::instance.bootFilesystem.getEntry(@B::String("/APPS/SHELL.BIN"))
     )
 
     @Dispatch::Dispatcher::instance.start()
