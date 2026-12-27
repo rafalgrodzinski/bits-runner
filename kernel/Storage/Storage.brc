@@ -12,18 +12,16 @@ buffer data<u8, 512>
 @ instance blob<Storage>
 
 @ Storage blob
-    //deviceBios blob<DeviceBios>
+    drives blob<@B::Array, ptr<blob<Drive>>>
+    areas blob<@B::Array, ptr<blob<Area>>>
+
     filesystemFat blob<FilesystemFat>
     @ bootFilesystem proto<Filesystem>
 
     @ init fun: biosBootDriveNumber u32, bootPartitionFirstSector u32
-        // First setup the storage device
-        rep i u32, i < @Pci::instance.devices.count, i <- i + 1
-            if Driver::Pata::instance.init(@Pci::instance.devices.at(i).ptr<blob<@Pci::Device>>)
-                @BSys::debugPrintSerial("[STORAGE] Initialized PATA\r\n")
-            ;
-        ;
+        it.initDrives()
 
+        /*
         Driver::Bios::instance.init(biosBootDriveNumber)
         device proto<Device> <- {Driver::Bios::instance.ptr}
 
@@ -50,5 +48,27 @@ buffer data<u8, 512>
 
         it.filesystemFat.init(area)
         it.bootFilesystem <- {it.filesystemFat.adr.ptr<blob<FilesystemFat>>}
+        */
+    ;
+
+    initDrives fun
+        // Initialize PATA device
+        isPataInitialized bool
+        rep i u32, i < @Pci::instance.devices.count and not isPataInitialized, i <- i + 1
+            if Driver::Pata::instance.init(@Pci::instance.devices.at(i).ptr<blob<@Pci::Device>>)
+                isPataInitialized <- true
+                it.drives <- Driver::Pata::instance.getDrives()
+                @BSys::debugPrintSerial("[STORAGE] Initialized PATA\r\n")
+            ;
+        ;
+
+        // Fallback to BIOS device
+        if not isPataInitialized
+            it.drives <- Driver::Bios::instance.getDrives()
+            @BSys::debugPrintSerial("[STORAGE] Initialized BIOS\r\n")
+        ;
+    ;
+
+    initAreas fun
     ;
 ;

@@ -1,9 +1,10 @@
 @module Storage
 
-@ Device proto
-    //biosDriveNumber u32
-    sectorsCount u32
+@import B
 
-    readSectors fun: firstSector u32, sectorsCount u32, a_target a -> u32
-    writeSectors fun: firstSector u32, sectorsCount u32, a_source a -> u32
+@ Device proto
+    getDrives fun -> blob<@B::Array, ptr<blob<Drive>>>
+
+    readSectors fun: p_drive ptr<blob<Drive>>, firstSector u64, sectorsCount u32, a_target a -> u32
+    writeSectors fun: p_drive ptr<blob<Drive>>, firstSector u64, sectorsCount u32, a_source a -> u32
 ;

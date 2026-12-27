@@ -1,0 +1,42 @@
+@module Storage
+
+@ Area blob
+    @ p_drive ptr<blob<Drive>>
+    @ firstSector u64
+    @ sectorsCount u64
+
+    @ readSectors fun: firstSector u64, sectorsCount u32, a_target a -> u32
+        // Sanity check
+        if it.p_drive.vadr = 0 or firstSector >= it.sectorsCount or sectorsCount = 0: ret 0
+
+        // Make sure we don't read more than the area
+        if firstSector + sectorsCount > it.sectorsCount
+            sectorsCount <- it.sectorsCount - firstSector
+        ;
+
+        ret it.p_drive.val.readSectors(it.firstSector + firstSector, sectorsCount, a_target)
+    ;
+
+    @ writeSectors fun: firstSector u64, sectorsCount u32, a_source a -> u32
+        // Sanity check
+        if it.p_drive.vadr = 0 or firstSector >= it.sectorsCount or sectorsCount = 0: ret 0
+
+        // Make sure we don't write more than the area
+        if firstSector + sectorsCount > it.sectorsCount
+            sectorsCount <- it.sectorsCount - firstSector
+        ;
+
+        ret it.p_drive.val.writeSectors(it.firstSector + firstSector, sectorsCount, a_source)
+    ;
+;
+
+@ Area fun: p_drive ptr<blob<Drive>>, firstSector u64, sectorsCount u64 -> ptr<blob<Area>>
+    p_area ptr<blob<Area>> <- @BSys::memAlloc(blob<Area>.size).ptr<blob<Area>>
+    if p_area.vadr = 0: ret {0}
+
+    p_area.val.p_drive <- p_drive
+    p_area.val.firstSector <- firstSector
+    p_area.val.sectorsCount <- sectorsCount
+
+    ret p_area
+;

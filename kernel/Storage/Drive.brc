@@ -1,0 +1,40 @@
+@module Storage
+
+@ Drive blob
+    @ device proto<Device>
+    @ sectorsCount u64
+
+    @ readSectors fun: firstSector u64, sectorsCount u32, a_target a -> u32
+        // Sanity check
+        if it.device.vadr = 0 or firstSector >= it.sectorsCount or sectorsCount = 0: ret 0
+
+        // Make sure we don't read more than we have
+        if firstSector + sectorsCount > it.sectorsCount
+            sectorsCount <- it.sectorsCount - firstSector
+        ;
+
+        ret it.device.readSectors(it.ptr, firstSector, sectorsCount, a_target)
+    ;
+
+    @ writeSectors fun: firstSector u64, sectorsCount u32, a_source a -> u32
+        // Sanity check
+        if it.device.vadr = 0 or firstSector >= it.sectorsCount or sectorsCount = 0: ret 0
+
+        // Make sure we don't write more than the capacity
+        if firstSector + sectorsCount > it.sectorsCount
+            sectorsCount <- it.sectorsCount - firstSector
+        ;
+
+        ret it.device.writeSectors(it.ptr, firstSector, sectorsCount, a_source)
+    ;
+;
+
+@ Drive fun: device proto<Device>, sectorsCount u64 -> ptr<blob<Drive>>
+    p_drive ptr<blob<Drive>> <- @BSys::memAlloc(blob<Drive>.size).ptr<blob<Drive>>
+    if p_drive.vadr = 0: ret {0}
+
+    p_drive.val.device <- device
+    p_drive.val.sectorsCount <- sectorsCount
+
+    ret p_drive
+;
