@@ -2,13 +2,6 @@
 
 @import Pci
 
-MBR_FIRST_PARTITION_ENTRY_OFFSET u32 <- 0x01be
-MBR_PARTITION_ENTRY_SIZE u32 <- 0x10
-MBR_PARTITION_FIRST_SECTOR_OFFSET u32 <- 0x08
-MBR_PARTITION_SECTORS_COUNT_OFFSET u32 <- 0x0c
-
-buffer data<u8, 512>
-
 @ instance blob<Storage>
 
 @ Storage blob
@@ -19,7 +12,27 @@ buffer data<u8, 512>
     @ bootFilesystem proto<Filesystem>
 
     @ init fun: biosBootDriveNumber u32, bootPartitionFirstSector u32
-        it.initDrives()
+        // Initialize PATA device
+        isPataInitialized bool
+        rep i u32, i < @Pci::instance.devices.count and not isPataInitialized, i <- i + 1
+            if Driver::Pata::instance.init(@Pci::instance.devices.at(i).ptr<blob<@Pci::Device>>)
+                isPataInitialized <- true
+                it.drives.append(Driver::Pata::instance.getDrives())
+                @BSys::debugPrintSerial("[STORAGE] Initialized PATA\r\n")
+            ;
+        ;
+
+        // Fallback to BIOS device
+        if not isPataInitialized
+            it.drives.append(Driver::Bios::instance.getDrives())
+            @BSys::debugPrintSerial("[STORAGE] Initialized BIOS\r\n")
+        ;
+
+        // Get areas
+        rep i u32, i < it.drives.count, i <- i + 1
+            p_drive ptr<blob<Drive>> <- it.drives.at(i).ptr<blob<Drive>>
+            it.areas.append(p_drive.val.getAreas())
+        ;
 
         /*
         Driver::Bios::instance.init(biosBootDriveNumber)
@@ -49,26 +62,5 @@ buffer data<u8, 512>
         it.filesystemFat.init(area)
         it.bootFilesystem <- {it.filesystemFat.adr.ptr<blob<FilesystemFat>>}
         */
-    ;
-
-    initDrives fun
-        // Initialize PATA device
-        isPataInitialized bool
-        rep i u32, i < @Pci::instance.devices.count and not isPataInitialized, i <- i + 1
-            if Driver::Pata::instance.init(@Pci::instance.devices.at(i).ptr<blob<@Pci::Device>>)
-                isPataInitialized <- true
-                it.drives <- Driver::Pata::instance.getDrives()
-                @BSys::debugPrintSerial("[STORAGE] Initialized PATA\r\n")
-            ;
-        ;
-
-        // Fallback to BIOS device
-        if not isPataInitialized
-            it.drives <- Driver::Bios::instance.getDrives()
-            @BSys::debugPrintSerial("[STORAGE] Initialized BIOS\r\n")
-        ;
-    ;
-
-    initAreas fun
     ;
 ;

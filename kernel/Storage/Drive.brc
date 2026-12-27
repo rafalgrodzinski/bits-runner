@@ -1,8 +1,54 @@
 @module Storage
 
+Drive::MBR_SIGNATURE_OFFSET u32 <- 0x01fe
+Drive::MBR_ENTRIES_OFFSET u32 <- 0x01be
+
+Drive::MBR_ENTRY_ATTR_OFFSET u32 <- 0x00
+Drive::MBR_ENTRY_TYPE_OFFSET u32 <- 0x04
+Drive::MBR_ENTRY_FIRST_SECTOR_OFFSET u32 <- 0x08
+Drive::MBR_ENTRY_SECTORS_COUNT_OFFSET u32 <- 0x0c
+
 @ Drive blob
     @ device proto<Device>
     @ sectorsCount u64
+
+    @ getAreas fun -> blob<@B::Array, ptr<blob<Area>>>
+        areas blob<@B::Array, ptr<blob<Area>>>
+
+        buffer data<u8, 512>
+        it.readSectors(0, 1, buffer.adr)
+
+        // Check MBR signature
+        if buffer[510] != 0x55 or buffer[511] != 0xaa
+            areas.push(Area(it.ptr, 0, it.sectorsCount))
+            ret areas
+        ;
+
+        // Check if entries are valid
+        rep i u32 <- 0, i < 4, i <- i + 1
+            attr u8 <- buffer[Drive::MBR_ENTRIES_OFFSET + 0x10 * i + Drive::MBR_ENTRY_ATTR_OFFSET]
+            p_firstSector ptr<u32> <- {Drive::MBR_ENTRIES_OFFSET + 0x10 * i + Drive::MBR_ENTRY_FIRST_SECTOR_OFFSET}
+            p_sectorsCount ptr<u32> <- {Drive::MBR_ENTRIES_OFFSET + 0x10 * i + Drive::MBR_ENTRY_SECTORS_COUNT_OFFSET}
+            // Check the values
+            if (attr != 0x00 and attr != 0x80) or p_firstSector.val + p_sectorsCount.val > it.sectorsCount
+                areas.push(Area(it.ptr, 0, it.sectorsCount))
+                ret areas
+            ;
+        ;
+
+        // Then get list of the partitions
+        rep i u32 <- 0, i < 4, i <- i + 1
+            type u8 <- buffer[Drive::MBR_ENTRIES_OFFSET + 0x10 * i + Drive::MBR_ENTRY_TYPE_OFFSET]
+            p_firstSector ptr<u32> <- {Drive::MBR_ENTRIES_OFFSET + 0x10 * i + Drive::MBR_ENTRY_FIRST_SECTOR_OFFSET}
+            p_sectorsCount ptr<u32> <- {Drive::MBR_ENTRIES_OFFSET + 0x10 * i + Drive::MBR_ENTRY_SECTORS_COUNT_OFFSET}
+            // Check if it's a used entry
+            if type != 0 and p_sectorsCount.val > 0
+                areas.push(Area(it.ptr, p_firstSector.val, p_sectorsCount.val))
+            ;
+        ;
+
+        ret areas
+    ;
 
     @ readSectors fun: firstSector u64, sectorsCount u32, a_target a -> u32
         // Sanity check
