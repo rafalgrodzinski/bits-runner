@@ -28,11 +28,27 @@
             @BSys::debugPrintSerial("[STORAGE] Initialized BIOS\r\n")
         ;
 
-        // Get areas
+        // init areas
         rep i u32, i < it.drives.count, i <- i + 1
             p_drive ptr<blob<Drive>> <- it.drives.at(i).ptr<blob<Drive>>
-            it.areas.append(p_drive.val.getAreas())
+            areas blob<@B::Array, ptr<blob<Area>>> <- p_drive.val.getAreas()
+            it.areas.append(areas)
+
+            @BSys::debugPrintSerial("[STORAGE] Drive initialized, sectors: ")
+            @BSys::debugPrintSerial(@B::StringForU32(p_drive.val.sectorsCount.u32).string)
+            @BSys::debugPrintSerial("\r\n")
+
+            rep ii u32, ii < areas.count, ii <- ii + 1
+                p_area ptr<blob<Area>> <- areas.at(ii).ptr<blob<Area>>
+                @BSys::debugPrintSerial("\tArea, first: ")
+                @BSys::debugPrintSerial(@B::StringForU32(p_area.val.firstSector.u32).string)
+                @BSys::debugPrintSerial(", count: ")
+                @BSys::debugPrintSerial(@B::StringForU32(p_area.val.sectorsCount.u32).string)
+                @BSys::debugPrintSerial("\r\n")
+            ;
         ;
+
+        // Init filesystems
 
         /*
         Driver::Bios::instance.init(biosBootDriveNumber)
