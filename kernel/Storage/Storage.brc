@@ -1,46 +1,82 @@
 @module Storage
 
-MBR_FIRST_PARTITION_ENTRY_OFFSET u32 <- 0x01be
-MBR_PARTITION_ENTRY_SIZE u32 <- 0x10
-MBR_PARTITION_FIRST_SECTOR_OFFSET u32 <- 0x08
-MBR_PARTITION_SECTORS_COUNT_OFFSET u32 <- 0x0c
-
-buffer data<u8, 512>
+@import Pci
 
 @ instance blob<Storage>
 
 @ Storage blob
-  deviceBios blob<DeviceBios>
-  filesystemFat blob<FilesystemFat>
-  @ bootFilesystem proto<Filesystem>
+    drives blob<@B::Array, ptr<blob<Drive>>>
+    areas blob<@B::Array, ptr<blob<Area>>>
 
-  @ init fun: biosBootDriveNumber u32, bootPartitionFirstSector u32
-    // First setup the storage device
-    it.deviceBios.init(biosBootDriveNumber)
-    device proto<Device> <- {it.deviceBios.adr.ptr<blob<DeviceBios>>}
+    filesystemFat blob<FilesystemFat>
+    @ bootFilesystem proto<Filesystem>
 
-    // if starting sector is > 0 then find matching partition entry
-    // otherwise claim the whole disk space for the area
-    storageAreaPartitionNumber u32 <- 0
-    storageAreaSectorsCount u32 <- device.sectorsCount
-    if bootPartitionFirstSector > 0
-      device.readSectors(0, 1, buffer.adr)
-      rep i u32 <- 0, i < 4, i <- i + 1
-        pFirstSector ptr<u32> <- {buffer.adr + MBR_FIRST_PARTITION_ENTRY_OFFSET + MBR_PARTITION_ENTRY_SIZE * i + MBR_PARTITION_FIRST_SECTOR_OFFSET}
-        pSectorsCount ptr<u32> <- {buffer.adr + MBR_FIRST_PARTITION_ENTRY_OFFSET + MBR_PARTITION_ENTRY_SIZE * i + MBR_PARTITION_SECTORS_COUNT_OFFSET}
-        // try matching first sector with the one passed by bios service
-        if pFirstSector.val = bootPartitionFirstSector
-          storageAreaPartitionNumber <- i + 1 // count from 1 to distinguish from no partition
-          storageAreaSectorsCount <- pSectorsCount.val
+    @ init fun: biosBootDriveNumber u32, bootPartitionFirstSector u32
+        // Initialize PATA device
+        isPataInitialized bool
+        rep i u32, i < @Pci::instance.devices.count and not isPataInitialized, i <- i + 1
+            if Driver::Pata::instance.init(@Pci::instance.devices.at(i).ptr<blob<@Pci::Device>>)
+                isPataInitialized <- true
+                it.drives.append(Driver::Pata::instance.getDrives())
+                @BSys::debugPrintSerial("[STORAGE] Initialized PATA\r\n")
+            ;
         ;
-      ;
+
+        // Fallback to BIOS device
+        if not isPataInitialized
+            it.drives.append(Driver::Bios::instance.getDrives())
+            @BSys::debugPrintSerial("[STORAGE] Initialized BIOS\r\n")
+        ;
+
+        // init areas
+        rep i u32, i < it.drives.count, i <- i + 1
+            p_drive ptr<blob<Drive>> <- it.drives.at(i).ptr<blob<Drive>>
+            areas blob<@B::Array, ptr<blob<Area>>> <- p_drive.val.getAreas()
+            it.areas.append(areas)
+
+            @BSys::debugPrintSerial("[STORAGE] Drive initialized, sectors: ")
+            @BSys::debugPrintSerial(@B::StringForU32(p_drive.val.sectorsCount.u32).string)
+            @BSys::debugPrintSerial("\r\n")
+
+            rep ii u32, ii < areas.count, ii <- ii + 1
+                p_area ptr<blob<Area>> <- areas.at(ii).ptr<blob<Area>>
+                @BSys::debugPrintSerial("\tArea, first: ")
+                @BSys::debugPrintSerial(@B::StringForU32(p_area.val.firstSector.u32).string)
+                @BSys::debugPrintSerial(", count: ")
+                @BSys::debugPrintSerial(@B::StringForU32(p_area.val.sectorsCount.u32).string)
+                @BSys::debugPrintSerial("\r\n")
+            ;
+        ;
+
+        // Init filesystems
+
+        /*
+        Driver::Bios::instance.init(biosBootDriveNumber)
+        device proto<Device> <- {Driver::Bios::instance.ptr}
+
+        // if starting sector is > 0 then find matching partition entry
+        // otherwise claim the whole disk space for the area
+        storageAreaPartitionNumber u32 <- 0
+        storageAreaSectorsCount u32 <- device.sectorsCount
+        if bootPartitionFirstSector > 0
+            device.readSectors(0, 1, buffer.adr)
+            rep i u32 <- 0, i < 4, i <- i + 1
+                pFirstSector ptr<u32> <- {buffer.adr + MBR_FIRST_PARTITION_ENTRY_OFFSET + MBR_PARTITION_ENTRY_SIZE * i + MBR_PARTITION_FIRST_SECTOR_OFFSET}
+                pSectorsCount ptr<u32> <- {buffer.adr + MBR_FIRST_PARTITION_ENTRY_OFFSET + MBR_PARTITION_ENTRY_SIZE * i + MBR_PARTITION_SECTORS_COUNT_OFFSET}
+                // try matching first sector with the one passed by bios service
+                if pFirstSector.val = bootPartitionFirstSector
+                    storageAreaPartitionNumber <- i + 1 // count from 1 to distinguish from no partition
+                    storageAreaSectorsCount <- pSectorsCount.val
+                ;
+            ;
+        ;
+
+        // Then the storage area
+        area blob<Area>
+        area.init(device, storageAreaPartitionNumber, bootPartitionFirstSector, storageAreaSectorsCount)
+
+        it.filesystemFat.init(area)
+        it.bootFilesystem <- {it.filesystemFat.adr.ptr<blob<FilesystemFat>>}
+        */
     ;
-
-    // Then the storage area
-    area blob<Area>
-    area.init(device, storageAreaPartitionNumber, bootPartitionFirstSector, storageAreaSectorsCount)
-
-    it.filesystemFat.init(area)
-    it.bootFilesystem <- {it.filesystemFat.adr.ptr<blob<FilesystemFat>>}
-  ;
 ;

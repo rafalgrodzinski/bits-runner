@@ -1,0 +1,10 @@
+@module Storage
+
+@import B
+
+@ Device proto
+    getDrives fun -> blob<@B::Array, ptr<blob<Drive>>>
+
+    readSectors fun: p_drive ptr<blob<Drive>>, firstSector u64, sectorsCount u32, a_target a -> u32
+    writeSectors fun: p_drive ptr<blob<Drive>>, firstSector u64, sectorsCount u32, a_source a -> u32
+;

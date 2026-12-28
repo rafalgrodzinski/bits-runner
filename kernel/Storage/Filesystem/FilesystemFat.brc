@@ -105,7 +105,7 @@ FilesystemFat::Entry::DELETED u8 <- 0xe5
 
         // Calculated
         it.bytesPerCluster <- it.fatBytesPerSector * it.fatSectorsPerCluster
-        it.clustersCount <- (it.area.sectorsCount - it.fatFirstDataSector * it.fatBytesPerSector) / it.bytesPerCluster
+        it.clustersCount <- (it.area.sectorsCount - it.fatFirstDataSector).u32 / it.fatSectorsPerCluster
         it.terminalCluster <- if it.kind = Filesystem::Kind::FAT_12: FilesystemFat::FAT_12_EOF else: FilesystemFat::FAT_16_EOF
     ;
 

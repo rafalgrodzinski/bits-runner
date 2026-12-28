@@ -1,0 +1,33 @@
+@module Storage
+
+@import B
+@import BiosService
+
+Driver::Bios::instance blob<Driver::Bios>
+
+Driver::Bios blob: Device
+    drives blob<@B::Array, ptr<blob<Drive>>>
+
+    // MARK: proto<Device>
+    @ getDrives fun -> blob<@B::Array, ptr<blob<Drive>>>
+        // Initialize a default BIOS drive if not done yet
+        if it.drives.count = 0
+            it.drives.push(
+                Drive(
+                    {it.ptr},
+                    @BiosService::bootStorageGetSectorsCount()
+                )
+            )
+        ;
+
+        ret it.drives
+    ;
+
+    @ readSectors fun: p_drive ptr<blob<Drive>>, firstSector u64, sectorsCount u32, a_target a -> u32
+        ret @BiosService::bootStorageReadSectors(firstSector.u32, sectorsCount, a_target)
+    ;
+
+    @ writeSectors fun: p_drive ptr<blob<Drive>>, firstSector u64, sectorsCount u32, a_source a -> u32
+        ret @BiosService::bootStorageWriteSectors(firstSector.u32, sectorsCount, a_source)
+    ;
+;

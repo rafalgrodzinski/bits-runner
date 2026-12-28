@@ -44,12 +44,12 @@ biosServiceCallRaw raw<"=r, m, m, m, m, m, ~{eax}, ~{ebx}, ~{ecx}, ~{edx}, ~{mem
 ;
 
 // Storage
-@ bootStorageReadSectors fun: firstSector u32, sectorsCount u32, aTarget a -> u32
-    ret biosServiceCallRaw(aBiosService.u32, Service::BOOT_STORAGE_READ_SECTORS, firstSector, sectorsCount, aTarget.u32)
+@ bootStorageReadSectors fun: firstSector u32, sectorsCount u32, a_target a -> u32
+    ret biosServiceCallRaw(aBiosService.u32, Service::BOOT_STORAGE_READ_SECTORS, firstSector, sectorsCount, a_target.u32)
 ;
 
-@ bootStorageWriteSectors fun: firstSector u32, sectorsCount u32, aSource a -> u32
-    ret biosServiceCallRaw(aBiosService.u32, Service::BOOT_STORAGE_WRITE_SECTORS, firstSector, sectorsCount, aSource.u32)
+@ bootStorageWriteSectors fun: firstSector u32, sectorsCount u32, a_source a -> u32
+    ret biosServiceCallRaw(aBiosService.u32, Service::BOOT_STORAGE_WRITE_SECTORS, firstSector, sectorsCount, a_source.u32)
 ;
 
 @ bootStorageGetSectorsCount fun -> u32
