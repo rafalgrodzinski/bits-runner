@@ -69,7 +69,7 @@ Dispatcher::tss blob<Tss>
             imageSourceAddress,
             imageSize,
             it.getCurrentProcess(),
-            it.processes.count = 0
+            it.processes.getCount() = 0
         )
         it.createdProcessesCount <- it.createdProcessesCount + 1
 
@@ -97,14 +97,14 @@ Dispatcher::tss blob<Tss>
     ;
 
     runNextProcess fun
-        if it.processes.count = 0
+        if it.processes.getCount() = 0
             @BSys::enableInterrupts()
             rep: @BSys::halt()
         ;
 
         shouldRun bool <- false
         nextProcessIndex u32 <- it.currentProcessIndex + 1 // start from the next process
-        if nextProcessIndex >= it.processes.count: nextProcessIndex <- 0
+        if nextProcessIndex >= it.processes.getCount(): nextProcessIndex <- 0
         pNextProcess ptr<blob<Process>>
 
         // Loop until we found a process to run
@@ -120,7 +120,7 @@ Dispatcher::tss blob<Tss>
             else: shouldRun <- true
 
             // We checked all the processes, so let's wait for a tick
-            if (nextProcessIndex = it.currentProcessIndex or it.currentProcessIndex >= it.processes.count) and not shouldRun
+            if (nextProcessIndex = it.currentProcessIndex or it.currentProcessIndex >= it.processes.getCount()) and not shouldRun
                 @BSys::enableInterrupts()
                 @BSys::halt()
             ;
@@ -128,7 +128,7 @@ Dispatcher::tss blob<Tss>
             // try the next process
             if not shouldRun
                 nextProcessIndex <- nextProcessIndex + 1
-                if nextProcessIndex >= it.processes.count: nextProcessIndex <- 0
+                if nextProcessIndex >= it.processes.getCount(): nextProcessIndex <- 0
             ;
         ;
 
@@ -136,7 +136,7 @@ Dispatcher::tss blob<Tss>
         oldProcessIndex u32 <- it.currentProcessIndex
         it.currentProcessIndex <- nextProcessIndex
 
-        if oldProcessIndex < it.processes.count
+        if oldProcessIndex < it.processes.getCount()
             it.processes.at(oldProcessIndex).ptr<blob<Process>>.val.esp0 <- @BSys::getEsp()
         ;
 
@@ -152,10 +152,10 @@ Dispatcher::tss blob<Tss>
     ;
 
     @ yield fun
-        if it.processes.count = 0: ret
+        if it.processes.getCount() = 0: ret
 
         // Check if current process is sleeping
-        if it.currentProcessIndex < it.processes.count
+        if it.currentProcessIndex < it.processes.getCount()
             if it.processes.at(it.currentProcessIndex).ptr<blob<Process>>.val.state = Process::State::SLEEPING: ret
         ;
         it.runNextProcess()
@@ -170,12 +170,12 @@ Dispatcher::tss blob<Tss>
     ;
 
     @ getCurrentProcess fun -> ptr<blob<Process>>
-        if it.currentProcessIndex > it.processes.count: ret {0}
+        if it.currentProcessIndex > it.processes.getCount(): ret {0}
         ret it.processes.at(it.currentProcessIndex).ptr<blob<Process>>
     ;
 
     @ getProcess fun: id u32 -> ptr<blob<Process>>
-        rep i u32, i < it.processes.count, i <- i + 1
+        rep i u32, i < it.processes.getCount(), i <- i + 1
             p_process ptr<blob<Process>> <- it.processes.at(i).ptr<blob<Process>>
             if p_process.val.id = id: ret p_process
         ;
@@ -187,7 +187,7 @@ Dispatcher::tss blob<Tss>
         @BSys::debugPrintSerial(@B::StringForU32(id).string)
         @BSys::debugPrintSerial("\r\n")
 
-        rep i u32, i < it.processes.count, i <- i + 1
+        rep i u32, i < it.processes.getCount(), i <- i + 1
             p_process ptr<blob<Process>> <- it.processes.at(i).ptr<blob<Process>>
             if p_process.val.id = id
                 it.processes.removeAt(i)

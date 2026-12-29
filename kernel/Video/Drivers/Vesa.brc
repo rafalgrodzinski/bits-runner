@@ -116,10 +116,10 @@ Driver::Vesa::instance blob<Driver::Vesa>
 
     // MARK: proto<Adapter>
     @ getModes fun -> blob<@B::Array, ptr<blob<Mode>>>
-        if it.modes.count > 0: ret it.modes
+        if it.modes.getCount() > 0: ret it.modes
 
         // Get details for each of the modes
-        rep i u32, i < it.modeIds.count, i <- i + 1
+        rep i u32, i < it.modeIds.getCount(), i <- i + 1
             vesaModeInfo blob_pack<VesaModeInfo>
             @BiosService::Video::vesaGetModeInfo(vesaModeInfo.adr, it.modeIds.at(i).u16)
 

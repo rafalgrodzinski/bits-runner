@@ -14,7 +14,7 @@
     @ init fun: biosBootDriveNumber u32, bootPartitionFirstSector u32
         // Initialize PATA device
         isPataInitialized bool
-        rep i u32, i < @Pci::instance.devices.count and not isPataInitialized, i <- i + 1
+        rep i u32, i < @Pci::instance.devices.getCount() and not isPataInitialized, i <- i + 1
             if Driver::Pata::instance.init(@Pci::instance.devices.at(i).ptr<blob<@Pci::Device>>)
                 isPataInitialized <- true
                 it.drives.append(Driver::Pata::instance.getDrives())
@@ -29,7 +29,7 @@
         ;
 
         // init areas
-        rep i u32, i < it.drives.count, i <- i + 1
+        rep i u32, i < it.drives.getCount(), i <- i + 1
             p_drive ptr<blob<Drive>> <- it.drives.at(i).ptr<blob<Drive>>
             areas blob<@B::Array, ptr<blob<Area>>> <- p_drive.val.getAreas()
             it.areas.append(areas)
@@ -38,7 +38,7 @@
             @BSys::debugPrintSerial(@B::StringForU32(p_drive.val.sectorsCount.u32).string)
             @BSys::debugPrintSerial("\r\n")
 
-            rep ii u32, ii < areas.count, ii <- ii + 1
+            rep ii u32, ii < areas.getCount(), ii <- ii + 1
                 p_area ptr<blob<Area>> <- areas.at(ii).ptr<blob<Area>>
                 @BSys::debugPrintSerial("\tArea, first: ")
                 @BSys::debugPrintSerial(@B::StringForU32(p_area.val.firstSector.u32).string)

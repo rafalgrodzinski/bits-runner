@@ -133,7 +133,7 @@ Driver::Svga2::instance blob<Driver::Svga2>
 
     // MARK: proto<Adapter>
     @ getModes fun -> blob<@B::Array, ptr<blob<Mode>>>
-        if it.modes.count > 0: ret it.modes
+        if it.modes.getCount() > 0: ret it.modes
         index u32
 
         maxWidth u32 <- it.readReg(Driver::Svga2::REG_MAX_WIDTH)

@@ -88,7 +88,7 @@ Driver::Pata blob: Device
         it.scanDrive(1, 0)
         it.scanDrive(1, 1)
 
-        rep i u32, i < it.driveInfos.count, i <- i + 1
+        rep i u32, i < it.driveInfos.getCount(), i <- i + 1
             p_driveInfo ptr<blob<Driver::Pata::DriveInfo>> <- it.driveInfos.at(i).ptr<blob<Driver::Pata::DriveInfo>>
 
             if p_driveInfo.val.type = Driver::Pata::TYPE_HDD: @B::String("type: HDD").println()

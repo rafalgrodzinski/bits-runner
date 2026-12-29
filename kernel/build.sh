@@ -12,6 +12,20 @@ function check {
     fi
 }
 
+function printDebug {
+    echo -n "\"args\": ["
+    for FLAG in "${FLAGS[@]}"; do
+        echo -n "\"${FLAG}\", "
+    done
+    
+    for SOURCE in "${SOURCES[@]}"; do
+        echo -n "\"${SOURCE}\", "
+    done
+    echo -e "\b\b],"
+    
+    exit 1
+}
+
 # gather all the required build flags
 FLAGS=(
     --opt=o2
@@ -43,17 +57,7 @@ for SOURCES_DIR in "${SOURCES_DIRS[@]}"; do
     done
 done
 
-#echo -n "\"args\": ["
-#for FLAG in "${FLAGS[@]}"; do
-#    echo -n "\"${FLAG}\", "
-#done
-#
-#for SOURCE in "${SOURCES[@]}"; do
-#    echo -n "\"${SOURCE}\", "
-#done
-#echo -e "\b\b],"
-#
-#exit 1
+# printDebug
 
 # Get rid of previously generated object files
 rm *.o 2> /dev/null

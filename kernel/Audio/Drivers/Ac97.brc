@@ -181,7 +181,7 @@ Driver::Ac97 blob: Device
                 sample s32
 
                 // For each track accumulate samples
-                rep iTrack u32, iTrack < it.tracks.count, iTrack <- iTrack + 1
+                rep iTrack u32, iTrack < it.tracks.getCount(), iTrack <- iTrack + 1
                     p_track ptr<blob<Driver::Ac97::Track>> <- it.tracks.at(iTrack).ptr<blob<Driver::Ac97::Track>>
                     iFrame u32 <- (iSample * p_track.val.sampleRate) / (Driver::Ac97::SAMPLE_RATE * Driver::Ac97::SAMPLES_PER_FRAME)
                     iTrackSample u32 <- (p_track.val.currentFrame + iFrame) * p_track.val.samplesPerFrame + iSample % p_track.val.samplesPerFrame
@@ -203,7 +203,7 @@ Driver::Ac97 blob: Device
             ;
 
             // Update current frame for each playing track
-            rep iTrack u32, iTrack < it.tracks.count, iTrack <- iTrack + 1
+            rep iTrack u32, iTrack < it.tracks.getCount(), iTrack <- iTrack + 1
                 p_track ptr<blob<Driver::Ac97::Track>> <- it.tracks.at(iTrack).ptr<blob<Driver::Ac97::Track>>
                 if p_track.val.isPlaying
                     p_track.val.currentFrame <- p_track.val.currentFrame + (Driver::Ac97::SAMPLES_PER_BUFFER * p_track.val.sampleRate) / (Driver::Ac97::SAMPLE_RATE * Driver::Ac97::SAMPLES_PER_FRAME)
@@ -242,7 +242,7 @@ Driver::Ac97 blob: Device
     ;
 
     @ playTrack fun: p_track ptr<blob<Track>>, shouldLoop bool
-        rep i u32, i < it.tracks.count, i <- i + 1
+        rep i u32, i < it.tracks.getCount(), i <- i + 1
             if it.tracks.at(i).ptr<blob<Driver::Ac97::Track>>.val.id = p_track.val.id
                 it.tracks.at(i).ptr<blob<Driver::Ac97::Track>>.val.isPlaying <- true
                 it.tracks.at(i).ptr<blob<Driver::Ac97::Track>>.val.shouldLoop <- shouldLoop
@@ -257,7 +257,7 @@ Driver::Ac97 blob: Device
     ;
 
     @ pauseTrack fun: p_track ptr<blob<Track>>
-        rep i u32, i < it.tracks.count, i <- i + 1
+        rep i u32, i < it.tracks.getCount(), i <- i + 1
             if it.tracks.at(i).ptr<blob<Driver::Ac97::Track>>.val.id = p_track.val.id
                 it.tracks.at(i).ptr<blob<Driver::Ac97::Track>>.val.isPlaying <- false
                 ret

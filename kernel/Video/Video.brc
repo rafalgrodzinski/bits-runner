@@ -11,7 +11,7 @@
     driverNone blob<Driver::None>
 
     @ init fun
-        rep i u32, i < @Pci::instance.devices.count, i <- i + 1
+        rep i u32, i < @Pci::instance.devices.getCount(), i <- i + 1
             if Driver::Svga2::instance.init(@Pci::instance.devices.at(i).ptr<blob<@Pci::Device>>)
                 it.primaryDevice <- {Driver::Svga2::instance.ptr}
                 @BSys::debugPrintSerial("[VIDEO] Initialized VM SVGA II\r\n")

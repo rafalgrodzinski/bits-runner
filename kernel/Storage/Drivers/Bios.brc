@@ -11,7 +11,7 @@ Driver::Bios blob: Device
     // MARK: proto<Device>
     @ getDrives fun -> blob<@B::Array, ptr<blob<Drive>>>
         // Initialize a default BIOS drive if not done yet
-        if it.drives.count = 0
+        if it.drives.getCount() = 0
             it.drives.push(
                 Drive(
                     {it.ptr},

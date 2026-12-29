@@ -78,7 +78,7 @@ HandlerSyscall::Audio::SET_VOLUME u32 <- 0x713
         else if eax = HandlerSyscall::System::GET_TIMESTAMP
             ret @DrvCmos::getTimestamp()
         else if eax = HandlerSyscall::System::GET_PCI_DEVICES_COUNT
-            ret @Pci::instance.devices.count
+            ret @Pci::instance.devices.getCount()
         else if eax = HandlerSyscall::System::GET_PCI_DEVICE_INFO
             pInfo ptr<data<u32>> <- ebx.a.ptr<data<u32>>
 
@@ -120,7 +120,7 @@ HandlerSyscall::Audio::SET_VOLUME u32 <- 0x713
 
                 // Try matching request mode id with the available ones
                 modes blob<@B::Array, ptr<blob<@Video::Mode>>> <- @Video::instance.primaryDevice.getModes()
-                rep i u32, i < modes.count, i <- i + 1
+                rep i u32, i < modes.getCount(), i <- i + 1
                     pMode ptr<blob<@Video::Mode>> <- modes.at(i).ptr<blob<@Video::Mode>>
                     if pMode.val.id = modeId
                         pSurface ptr<blob<@Video::Surface>> <- @Video::instance.primaryDevice.getSurface(pMode)
@@ -230,7 +230,7 @@ HandlerSyscall::Audio::SET_VOLUME u32 <- 0x713
             @Term::printCharacter(ebx.u8, ecx.u8)
         // MARK: Video
         else if eax = HandlerSyscall::Video::GET_MODES_COUNT
-            ret @Video::instance.primaryDevice.getModes().count
+            ret @Video::instance.primaryDevice.getModes().getCount()
         else if eax = HandlerSyscall::Video::GET_MODE_INFO
             pModeInfo ptr<data<u32>> <- ebx.a.ptr<data<u32>>
 
