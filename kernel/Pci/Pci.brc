@@ -98,7 +98,7 @@ DeviceType::CARDBUS_BRIDGE u8 <- 2
                 irq
             )
 
-            if p_device.vadr != 0: it.devices.push(p_device)
+        if p_device.vadr != 0: it.devices.push(p_device)
         else if type = DeviceType::PCI_BRIDGE
         else if type = DeviceType::CARDBUS_BRIDGE
         ;
